@@ -243,20 +243,16 @@ export default function LinearProgramming() {
   const formula = `${format(problem.objective[0])}x₁ ${problem.objective[1] < 0 ? "−" : "+"} ${format(Math.abs(problem.objective[1]))}x₂`;
   return (
     <div className={styles.container}>
-      <Link href="/#projects" className={styles.backLink}>
-        ← Back to projects
-      </Link>
-      <header className={styles.header}>
+      <div className={styles.topRow}>
+        <Link href="/#projects" className={styles.backLink}>
+          ← Back to projects
+        </Link>
         <p className="eyebrow">Observe → Understand → Experiment</p>
+      </div>
+      <header className={styles.header}>
         <h1 className={styles.title}>
           The Simplex method<span className="accent-text">.</span>
         </h1>
-        <p className={styles.intro}>
-          A linear objective improves along an edge until a constraint stops it.
-          Watch the two-phase method work the original twenty-five-constraint
-          region, or pick the guided preview example from the gallery below to
-          follow one vertex at a time.
-        </p>
       </header>
       <section
         aria-labelledby="walkthrough-title"
@@ -320,6 +316,7 @@ export default function LinearProgramming() {
         <div className={styles.mainContent}>
           <div className={styles.graphPanel}>
             <FeasibleGraph
+              variant="playground"
               geometry={geometry}
               point={step.sol}
               candidate={playing || index > 0 ? next?.sol : undefined}

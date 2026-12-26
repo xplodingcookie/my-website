@@ -1,5 +1,9 @@
 import "./globals.css";
-import { Inter } from "next/font/google";
+import "./styles/chrome.css";
+import "./styles/home.css";
+import "./styles/projects.css";
+import "./styles/graph.css";
+import { Inter, STIX_Two_Text } from "next/font/google";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import Header from "./components/Header";
@@ -20,7 +24,10 @@ export const metadata = {
   },
 };
 
+// Text and interface: a face hinted for screens, so small sizes stay crisp on Windows.
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+// Mathematics is set in a real maths italic, the way it is on paper.
+const stix = STIX_Two_Text({ subsets: ["latin"], weight: ["400", "500"], style: ["normal", "italic"], variable: "--font-stix" });
 const myFont = localFont({
   src: [
     { path: "./fonts/Altinn-DINExp.woff2", weight: "400", style: "normal" },
@@ -31,8 +38,10 @@ const myFont = localFont({
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${myFont.variable}`}>
+    <html lang="en" className={`${myFont.variable} ${inter.variable} ${stix.variable}`} suppressHydrationWarning>
       <body>
+        {/* Entrance states only apply once scripting is known to run. */}
+        <script dangerouslySetInnerHTML={{ __html: `document.documentElement.classList.add("js")` }} />
         <noscript><style>{`.needs-js{display:none!important}`}</style></noscript>
         <MotionProvider>
           <Preloader />

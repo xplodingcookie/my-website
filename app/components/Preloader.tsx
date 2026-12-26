@@ -54,7 +54,7 @@ export default function Preloader() {
           key="preloader"
           role="status"
           aria-label="Loading"
-          className="preloader-screen fixed inset-0 z-[100] flex items-center justify-center"
+          className="preloader-screen fixed inset-0 z-[100] flex items-center justify-center after:absolute after:inset-x-0 after:top-full after:h-px after:bg-[var(--ink)]"
           // Stops covering the page the moment it starts sliding away, so the
           // 0.8s exit is not another window where presses go nowhere.
           exit={{ y: "-100%", pointerEvents: "none" }}
@@ -73,7 +73,7 @@ export default function Preloader() {
                   key={i}
                   d={d}
                   stroke="var(--ink)"
-                  strokeWidth="1.5"
+                  strokeWidth="1.4"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   initial={{ pathLength: 0, opacity: 0 }}
@@ -93,7 +93,7 @@ export default function Preloader() {
                   fill="var(--ink)"
                   initial={{ scale: 0, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  transition={{ duration: 0.3, delay: 0.55 + i * 0.04, ease: "backOut" }}
+                  transition={{ duration: 0.3, delay: 0.55 + i * 0.04, ease: "easeOut" }}
                 />
               ))}
             </svg>
