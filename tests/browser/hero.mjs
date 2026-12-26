@@ -46,6 +46,35 @@ try {
         rect.y >= 68 && rect.y + rect.height <= height,
         `${motion} CTA ${width}x${height}`,
       );
+      // The introduction is centred under the solid: the name, the tagline and
+      // the two actions, all inside the page column and clear of each other.
+      const box = (selector) => page.locator(selector).boundingBox();
+      const name = await box("[data-hero-name]");
+      const greeting = await box("h1 > span");
+      const tagline = await box("[data-hero-copy] p");
+      const secondary = await box("[data-hero-copy] a:not(.button-primary)");
+      const column = await box("[data-hero-copy]");
+      const at = `${motion} ${width}x${height}`;
+      const apart = (a, b) =>
+        a.x + a.width <= b.x ||
+        b.x + b.width <= a.x ||
+        a.y + a.height <= b.y ||
+        b.y + b.height <= a.y;
+      for (const line of [tagline])
+        assert(
+          Math.abs(line.x + line.width / 2 - (column.x + column.width / 2)) <= 2,
+          `centred ${at}`,
+        );
+      assert(name.x >= column.x && name.x + name.width <= column.x + column.width + 1, `name fits ${at}`);
+      assert(apart(name, tagline) && apart(name, rect), `name clear ${at}`);
+      assert(
+        secondary.x + secondary.width <= column.x + column.width + 1,
+        `actions fit the column ${at}`,
+      );
+      // The corner labels sit between the header and the drawing.
+      const corners = await box("[data-hero-corners] span:first-child");
+      assert(corners.y >= 68, `corner label under header ${at}`);
+      assert(corners.y + corners.height <= greeting.y, `corner label clear ${at}`);
       assert.equal(
         await page.evaluate(
           () => document.documentElement.scrollWidth > innerWidth,
@@ -66,6 +95,9 @@ try {
   await page.locator(".hero-scene[data-ready=true]").waitFor();
   await page.getByRole("button", { name: "Pause hero motion" }).click();
   assert.equal(await canvas.getAttribute("data-motion"), "paused");
+  // Let the entrance finish: it is page content over the canvas, and part of
+  // its screenshot.
+  await page.waitForTimeout(900);
   const paused = await canvas.screenshot();
   await page.waitForTimeout(900);
   assert.deepEqual(
@@ -73,6 +105,17 @@ try {
     paused,
     "Paused frames do not change",
   );
+  // Scroll alone places a paused scene: the dive scrubs away and back to rest
+  // exactly as it was.
+  await scroll(700);
+  await scroll(0);
+  const rest = await canvas.screenshot();
+  await scroll(700);
+  const inFlight = await canvas.screenshot();
+  await page.waitForTimeout(500);
+  assert.deepEqual(await canvas.screenshot(), inFlight, "Paused in mid-flight");
+  await scroll(0);
+  assert.deepEqual(await canvas.screenshot(), rest, "Scrubs back to rest");
   await page.getByRole("button", { name: "Play hero motion" }).click();
   const before = await canvas.screenshot();
   await page.waitForTimeout(1200);
@@ -91,7 +134,7 @@ try {
   await page.keyboard.press("Shift+Tab");
   assert.notEqual(
     await page.locator(":focus").innerText(),
-    "Explore the maths",
+    "See my work",
   );
   await scroll(0);
   await page.locator(".button-primary").focus();
@@ -113,6 +156,38 @@ try {
   );
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${out}/flight-restored.png` });
+  // The dive fades into the page: About is already rising over the stage as
+  // it lets go, the scene is still alive, and no hero control is left.
+  const trackEnd = await page.evaluate(() => {
+    const track = document.querySelector("#top");
+    return (
+      track.getBoundingClientRect().top +
+      scrollY +
+      track.offsetHeight -
+      innerHeight
+    );
+  });
+  const motionToggle = page.getByRole("button", { name: "Pause hero motion" });
+  await scroll(trackEnd);
+  const aboutTop = await page
+    .locator("#about")
+    .evaluate((e) => e.getBoundingClientRect().top);
+  assert(aboutTop > 80 && aboutTop <= 901, `About at ${aboutTop}`);
+  assert.equal(await canvas.getAttribute("data-motion"), "playing");
+  assert.equal(await motionToggle.count(), 0, "No stranded motion control");
+  await page.screenshot({ path: `${out}/handoff.png` });
+  // About has risen over the still-pinned stage here: its links receive
+  // presses, not the stage underneath.
+  assert(
+    await page.locator("#about h2").evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      return !!document
+        .elementFromPoint(r.left + 5, r.top + r.height / 2)
+        ?.closest("#about");
+    }),
+  );
+  await scroll(700);
+  assert.equal(await motionToggle.count(), 1, "Control returns on the way up");
   await scroll(3500);
   assert.equal(await canvas.getAttribute("data-motion"), "paused");
   await scroll(700);
@@ -147,7 +222,7 @@ try {
         const copy = document.querySelector("[data-hero-copy]");
         return !copy.inert && getComputedStyle(copy).opacity === "1";
       });
-      for (const name of ["Explore the maths", "See my work"]) {
+      for (const name of ["Take flight", "See my work"]) {
         const link = landscape.getByRole("link", { name, exact: false });
         await link.scrollIntoViewIfNeeded();
         const rect = await link.boundingBox();
@@ -166,7 +241,7 @@ try {
   await landscape.close();
   assert.deepEqual(errors, []);
   console.log(
-    "Hero: 14 viewport/motion combinations plus four landscape/rotation cases; live WebGL; pause/resume; accessible actions; offscreen shutdown; mid-flight refresh; reactive reduced motion passed.",
+    "Hero: 14 viewport/motion combinations plus four landscape/rotation cases; live WebGL; paused dive and its return; pause/resume; accessible actions; offscreen shutdown; mid-flight refresh; reactive reduced motion passed.",
   );
 } finally {
   await browser.close();

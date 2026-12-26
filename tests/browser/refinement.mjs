@@ -267,7 +267,7 @@ try {
   await page.goto(base);
   await page.getByRole("button", { name: "Next simplex step" }).click();
   await page.getByRole("button", { name: "Next simplex step" }).click();
-  assert.match(await page.locator(".math-readout").innerText(), /16/);
+  assert.match(await page.locator(".simplex-value").innerText(), /16/);
   await page.getByRole("button", { name: "Reset the simplex preview" }).click();
   await page.goto(base);
   await page.keyboard.press("Tab");
@@ -307,7 +307,7 @@ try {
     }
   }
   assert(focused.some((s) => s.includes("See my work")));
-  assert(focused.some((s) => s.includes("Email")));
+  assert(focused.some((s) => s.includes("@gmail.com")));
   await page.goto(base);
   await page.getByRole("link", { name: "See my work" }).click();
   assert.equal(
@@ -426,6 +426,9 @@ try {
     "projects",
     "Header nav links still respond",
   );
+  // At this width the slider passes under the empty middle of the bar. On a
+  // wide screen it lines up with the nav links, which rightly win the press.
+  await page.setViewportSize({ width: 768, height: 900 });
   await page.goto(base + "/linear-programming");
   await page.locator('[aria-label="Simplex playback"]').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
@@ -495,8 +498,13 @@ try {
   await glide.close();
   // The intro screen must stop blocking presses the moment it slides away.
   const intro = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  // Timed from the exit itself, not from load: hydration can be slow in dev.
+  await intro.addInitScript(() =>
+    window.addEventListener("dl:intro-done", () => (window.introLeft = true)),
+  );
   await intro.goto(base + "/linear-programming");
-  await intro.waitForTimeout(1600);
+  await intro.waitForFunction(() => window.introLeft);
+  await intro.waitForTimeout(150);
   assert.notEqual(
     await intro.evaluate(() => {
       const el = document.querySelector(".preloader-screen");
@@ -528,8 +536,8 @@ try {
     0,
   );
   await touch.getByRole("button", { name: "Next simplex step" }).tap();
-  assert.match(await touch.locator(".math-readout").innerText(), /12/);
-  await touch.getByRole("link", { name: "Continue in the playground" }).tap();
+  assert.match(await touch.locator(".simplex-value").innerText(), /12/);
+  await touch.getByRole("link", { name: "Open the playground" }).tap();
   await touch.getByRole("button", { name: /The preview example/ }).tap();
   await touch.getByRole("button", { name: "Next step", exact: true }).tap();
   assert.match(
@@ -555,7 +563,7 @@ try {
   });
   await nojs.goto(base);
   assert.equal(await nojs.locator(".hero-wire-fallback").count(), 1);
-  assert.match(await nojs.locator("#experience").innerText(), /thousands/);
+  assert.match(await nojs.locator("#experience").innerText(), /thousands/i);
   assert(
     await nojs.locator("#experience").evaluate((e) => {
       for (let p = e; p; p = p.parentElement)

@@ -1,8 +1,19 @@
-/* The original pinned, full-viewport flight scene. Content gets its own layout
-   space inside the viewport so the scene can stay large without clipping links. */
+/* A pinned, full-viewport flight scene. The introduction has its own layout
+   space inside the stage; HeroScene fits the solid to whatever that leaves. */
 .track {
+  /* The next section starts rising over the stage while the flight is still
+     fading out, so the screen is never left empty between the two. */
+  --overlap: 50svh;
   position: relative;
+  z-index: 0;
   height: 260svh;
+  /* The next section arrives over the last of the flight, while the stage is
+     still pinned, so the dive never ends on an empty screen. */
+  margin-bottom: calc(-1 * var(--overlap));
+}
+.track + * {
+  position: relative;
+  z-index: 1;
 }
 .stage {
   position: sticky;
@@ -13,6 +24,7 @@
   isolation: isolate;
 }
 .trackStatic {
+  --overlap: 0px;
   height: auto;
 }
 .trackStatic .stage {
@@ -25,52 +37,61 @@
   z-index: -1;
   pointer-events: none;
 }
-.halo {
+.lift {
   position: absolute;
-  z-index: -2;
   inset: 0;
-  background: radial-gradient(
-    ellipse at 50% 36%,
-    #fff9 0%,
-    #eee7fc55 34%,
-    transparent 65%
-  );
+}
+/* The part of the stage the next section never covers. */
+.sightline {
+  position: absolute;
+  inset: 0 0 var(--overlap);
+  z-index: -1;
   pointer-events: none;
 }
+/* Sits where the scene rests its solid: the clear space above the type. */
+.fallback {
+  position: absolute;
+  inset: 3.5% 0 auto;
+  width: 100%;
+  height: 62%;
+}
 .inner {
-  width: min(1200px, calc(100% - 80px));
+  /* From the foot of the stage up to the last line of the introduction. */
+  --foot: 74px;
+  width: var(--page);
   height: 100%;
   margin-inline: auto;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding-bottom: 74px;
+  padding-bottom: var(--foot);
 }
-.topline {
-  position: absolute;
-  top: 26px;
-  left: 0;
-  right: 0;
-  width: min(1200px, calc(100% - 80px));
-  margin: auto;
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  font: 12px/1.6 var(--font-mono);
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
+.gone {
+  visibility: hidden;
 }
+
+/* The introduction as it has always been: one centred greeting under the
+   solid, a line about me, and two ways on. */
 .copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
-  transform-origin: center;
+  /* Leaving, the type moves away from the solid rather than from itself. */
+  transform-origin: 50% -30svh;
 }
+
 .copy h1 {
-  font-family: var(--font-myfont), sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(54px, 6.2vw, 86px);
   line-height: 1.12;
   letter-spacing: -0.055em;
   font-weight: 400;
+}
+.line,
+.line > span {
+  display: inline-block;
 }
 .copy h1 strong {
   font-weight: 700;
@@ -81,54 +102,90 @@
   color: var(--ink);
 }
 .tagline {
+  margin-top: 18px;
   font-size: 17px;
   line-height: 1.65;
   color: var(--ink-soft);
-  margin-top: 18px;
 }
 .actions {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 25px;
   flex-wrap: wrap;
+  gap: 25px;
   margin-top: 25px;
-  font-size: 14px;
 }
-.actions a {
+.secondary {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  white-space: nowrap;
+  color: var(--ink);
 }
-.bottomline {
+.secondary > span {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--underline-offset);
+  transition: color 0.2s;
+}
+.secondary:hover > span {
+  color: var(--accent-deep);
+}
+
+/* What and where, in the two corners under the header. */
+.corners {
   position: absolute;
-  bottom: 12px;
+  top: 18px;
   left: 0;
   right: 0;
   margin: auto;
-  width: min(1200px, calc(100% - 80px));
+  width: var(--page);
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+.bottomline {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  right: 0;
+  margin: auto;
+  width: var(--page);
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
   color: var(--ink-muted);
-  font-size: 12px;
-}
-.scrollCue {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
 }
 .motionToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 44px;
+  margin-right: -10px;
   padding: 10px;
-  border-radius: 4px;
+  border-radius: var(--radius);
+  transition: color 0.2s;
 }
 .motionToggle:hover {
-  color: var(--accent-deep);
-  background: #ffffff55;
+  color: var(--ink);
 }
+
 @media (max-height: 760px) and (min-width: 701px) {
   .inner {
-    padding-bottom: 65px;
+    --foot: 65px;
   }
   .copy h1 {
     font-size: clamp(52px, 5vw, 68px);
@@ -140,9 +197,6 @@
   .actions {
     margin-top: 17px;
   }
-  .topline {
-    top: 20px;
-  }
 }
 @media (max-width: 700px) {
   .stage {
@@ -150,87 +204,150 @@
     height: calc(100svh - 68px);
     min-height: 480px;
   }
-  .inner,
-  .topline,
-  .bottomline {
-    width: calc(100% - 40px);
+  .fallback {
+    height: 46%;
   }
   .inner {
-    padding-bottom: 76px;
+    --foot: 76px;
   }
-  .topline {
+  .corners {
     justify-content: center;
-    top: 20px;
-    font-size: 12px;
-    letter-spacing: 0.03em;
   }
-  .topline > span:last-child {
+  .corners > span:last-child,
+  .role {
     display: none;
+  }
+  .bottomline {
+    justify-content: flex-end;
   }
   .copy h1 {
     font-size: clamp(56px, 17vw, 76px);
   }
-  .greeting {
+  /* The greeting takes its own line above the name. */
+  .copy .greeting {
     display: block;
-    font-size: 27px;
+    width: fit-content;
+    margin: 0 auto 6px;
+    font-size: 28px;
+    line-height: 1.2;
     letter-spacing: -0.025em;
-    margin-bottom: 8px;
   }
   .tagline {
-    font-size: 15px;
     max-width: 28ch;
-    margin: 15px auto 0;
+    margin-top: 15px;
+    font-size: 16px;
+    line-height: 1.5;
   }
   .actions {
     gap: 15px;
     margin-top: 22px;
-    font-size: 13px;
-  }
-  .bottomline > span:first-child {
-    display: none;
-  }
-  .bottomline {
-    gap: 10px;
   }
 }
 @media (max-width: 700px) and (max-height: 650px) {
   .inner {
-    padding-bottom: 61px;
+    --foot: 61px;
   }
   .copy h1 {
     font-size: 56px;
   }
-  .greeting {
+  .copy .greeting {
+    /* DIN is only sharp from 28px up */
+    font-family: var(--font-ui);
     font-size: 22px;
+    letter-spacing: 0;
     margin-bottom: 3px;
   }
   .tagline {
-    font-size: 14px;
     margin-top: 10px;
   }
   .actions {
     gap: 10px;
     margin-top: 16px;
-    font-size: 12px;
-  }
-  .actions > a:first-child {
-    padding-inline: 13px;
-    gap: 10px;
-  }
-  .topline {
-    top: 12px;
   }
 }
+@media (max-width: 360px) {
+  .corners {
+    letter-spacing: 0.06em;
+  }
+  .actions > a:first-child {
+    padding-inline: 14px;
+  }
+}
+
+/* One short entrance: the name, then the small column, about 700ms in all. Only
+   where scripting runs and motion is welcome. Until the page hydrates a timed
+   hold keeps the copy back, so a failed script can never leave it hidden. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html.js) .track:not([data-entrance="shown"]) .line {
+    clip-path: inset(-0.1em);
+  }
+  :global(html.js) .track:not([data-entrance]) .line > span,
+  :global(html.js) .track:not([data-entrance]) .tagline,
+  :global(html.js) .track:not([data-entrance]) .actions,
+  :global(html.js) .track:not([data-entrance]) .corners,
+  :global(html.js) .track:not([data-entrance]) .bottomline {
+    animation: hold 3s;
+  }
+  :global(html.js) .track[data-entrance="waiting"] .line > span,
+  :global(html.js) .track[data-entrance="waiting"] .tagline,
+  :global(html.js) .track[data-entrance="waiting"] .actions,
+  :global(html.js) .track[data-entrance="waiting"] .corners,
+  :global(html.js) .track[data-entrance="waiting"] .bottomline {
+    opacity: 0;
+  }
+  :global(html.js) .track[data-entrance="in"] .line > span {
+    animation: unmask 0.5s var(--ease-out) backwards;
+  }
+  :global(html.js) .track[data-entrance="in"] .greeting > span {
+    animation-delay: 80ms;
+  }
+  :global(html.js) .track[data-entrance="in"] .tagline {
+    animation: rise 0.4s 0.22s var(--ease-out) backwards;
+  }
+  :global(html.js) .track[data-entrance="in"] .actions {
+    animation: rise 0.4s 0.3s var(--ease-out) backwards;
+  }
+  :global(html.js) .track[data-entrance="in"] .corners,
+  :global(html.js) .track[data-entrance="in"] .bottomline {
+    animation: appear 0.4s 0.3s ease-out backwards;
+  }
+  /* The still drawing stands in for a slow or missing WebGL scene. Holding it
+     a moment stops it flashing up before a scene that is about to arrive. */
+  :global(html.js) .fallback {
+    animation: appear 0.4s 1.5s ease-out backwards;
+  }
+}
+@keyframes hold {
+  from,
+  to {
+    opacity: 0;
+  }
+}
+@keyframes unmask {
+  from {
+    transform: translateY(125%);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Short screens scroll the complete introduction in normal document flow. */
 @media (prefers-reduced-motion: reduce), (max-height: 559px) {
   .track {
+    --overlap: 0px;
     height: auto;
   }
   .stage {
     position: relative;
     top: 0;
-  }
-  .scrollCue {
-    visibility: hidden;
   }
 }

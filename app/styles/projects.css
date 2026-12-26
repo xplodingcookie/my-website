@@ -1,0 +1,153 @@
+/* projects: three pieces of work and the figures that go with them.
+   Loads after globals.css. Copy sits on the left; the figure, chart or picture
+   starts on the page's seventh column, the same edge the sections above use. */
+.project-sequence { --split: minmax(0, 1fr) minmax(0, 1fr); --gutter: 24px; --pad: clamp(28px, 2.8vw, 40px); display: grid; gap: clamp(72px, 7.8vw, 112px); }
+
+/* Shared by all three projects. */
+.work-eyebrow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin-bottom: 16px; font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.5; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); }
+.work-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(30px, 2.8vw, 40px); line-height: 1.15; letter-spacing: -.025em; }
+.work-title a { transition: color .2s; }
+.work-title a:hover { color: var(--accent-deep); }
+.work-stop { color: var(--accent); }
+.work-standfirst { margin-block: 20px 12px; font-size: 20px; font-weight: 500; line-height: 1.4; letter-spacing: -.01em; text-wrap: balance; }
+.work-text { max-width: 62ch; line-height: 1.6; color: var(--ink-soft); }
+.work-text + .work-text { margin-top: 1em; }
+.work-title + .work-text { margin-top: 20px; }
+.work-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; font-size: 16px; font-weight: 500; color: var(--accent-deep); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: var(--underline-offset); transition: color .2s; }
+.work-link:hover { color: var(--ink); }
+.work-link svg { transition: transform .25s var(--ease-out); }
+.work-link:hover svg { transform: translate(2px, -2px); }
+.work { display: grid; grid-template-columns: var(--split); column-gap: var(--gutter); align-items: center; }
+.work-copy { padding-right: clamp(0px, 2.8vw, 40px); }
+.simplex, .fit { background: var(--paper); border: 1px solid var(--hairline); border-radius: var(--radius-lg); box-shadow: 0 12px 40px -24px rgb(74 56 140 / .25); }
+
+/* Simplex: one card, the problem on the left and the figure on the right. The
+   divider falls on the seventh column, level with the cards below. */
+.simplex { display: grid; grid-template-columns: calc(50% + var(--gutter) / 2) minmax(0, 1fr); overflow: hidden; }
+.simplex-copy { display: flex; flex-direction: column; align-items: flex-start; padding: var(--pad); }
+.simplex-copy > div { width: 100%; }
+.simplex-live { display: inline-flex; align-items: center; gap: 8px; letter-spacing: 0; text-transform: none; }
+.simplex-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.simplex-problem { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--hairline); }
+.simplex-copy .work-link { margin-top: auto; }
+.lp { display: grid; grid-template-columns: auto repeat(5, max-content); justify-content: start; align-items: baseline; row-gap: 8px; font-size: 26px; line-height: 1.4; }
+.lp > div { display: contents; }
+.lp i { grid-column: 1; padding-right: 28px; font-family: var(--font-ui); font-size: 16px; font-style: normal; color: var(--ink-soft); }
+.lp b { font-weight: 400; text-align: right; transition: color .25s; }
+.lp b:nth-of-type(2), .lp b:nth-of-type(4) { text-align: center; padding-inline: .28em; }
+.lp > :last-child b:nth-of-type(2) { text-align: left; padding-inline: 0; }
+
+.simplex-figure { container-type: inline-size; padding: var(--pad); border-left: 1px solid var(--hairline); background: linear-gradient(145deg, var(--bg), var(--wash)); }
+.simplex-key { display: flex; justify-content: space-between; gap: 12px; font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.5; white-space: nowrap; color: var(--ink-soft); }
+.simplex-key i { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--accent-deep); border-radius: 50%; background: var(--accent-deep); }
+.simplex-key i.is-next { margin-left: 6px; background: var(--paper); }
+.simplex-plot { position: relative; max-width: 432px; margin: 8px auto 24px; }
+
+/* Labels are placed in graph units. FeasibleGraph draws a 266 x 260 viewBox with
+   its origin 24 from the left and 17 from the bottom, and this problem spans 5
+   units over the 220-wide plot, so one unit is 44. If those change, so do these. */
+.simplex-labels { position: absolute; inset: 0; pointer-events: none; color: var(--ink-soft); }
+.simplex-labels span { position: absolute; left: calc((24 + var(--x) * 44) / 266 * 100%); bottom: calc((17 + var(--y) * 44) / 260 * 100%); translate: 0 50%; font-size: 18px; line-height: 1; white-space: nowrap; transition: color .25s; }
+.simplex-labels [data-label="region"] { --x: 1.5; --y: 2.5; translate: -50% 50%; font-size: var(--text-sm); }
+.simplex-labels [data-label="x1"] { --x: 4.12; --y: 4.7; }
+.simplex-labels [data-label="x2"] { --x: 3.1; --y: 4.26; translate: -50% 50%; }
+.simplex-labels [data-label="sum"] { --x: 1.45; --y: 4.77; }
+.simplex-labels .is-tight, .lp .is-tight { color: var(--accent-deep); }
+
+.simplex-working { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 20px; background: var(--paper); border: 1px solid var(--hairline); border-radius: 10px; }
+.simplex-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 24px; font-size: 30px; line-height: 1.2; font-variant-numeric: lining-nums tabular-nums; }
+.simplex-value strong { font-weight: 400; color: var(--accent-deep); }
+.simplex-value.is-optimal strong { font-weight: 600; }
+/* Room for the longest explanation, so the card holds still between steps. */
+.simplex-why { min-height: 4.65em; margin-top: 8px; font-size: 16px; line-height: 1.55; color: var(--ink-soft); }
+.simplex-why .math, .fit-measure .math { line-height: 1; }
+.simplex-step { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 132px; min-height: 44px; padding: 0 18px; border-radius: var(--radius); background: var(--accent); color: var(--paper); font-size: 16px; font-weight: 500; white-space: nowrap; transition: background .2s; }
+.simplex-step:hover { background: var(--accent-deep); }
+@container (max-width: 439px) {
+  .simplex-working { flex-direction: column; gap: 12px; }
+}
+@container (max-width: 340px) {
+  .simplex-step { width: 100%; }
+}
+@container (max-width: 270px) {
+  .simplex-why { min-height: 6.2em; }
+}
+
+/* Taxi: two bars on a shared zero-based axis, each with its value printed. The
+   dashed line carries the linear model's score down through the network's bar,
+   so the difference between them can be seen. */
+.fit { padding: var(--pad); }
+.fit h4 { font-size: 21px; font-weight: 500; line-height: 1.3; letter-spacing: -.01em; }
+.fit-measure { margin-top: 4px; font-size: 16px; line-height: 1.5; color: var(--ink-soft); }
+.fit-measure sup { position: static; font-size: .68em; line-height: 0; vertical-align: .45em; }
+.fit-plot { position: relative; margin-top: 24px; padding-bottom: 14px; }
+.fit-row p { display: flex; justify-content: space-between; font-size: 16px; line-height: 24px; }
+.fit-row strong { font-family: var(--font-mono); font-weight: 600; color: var(--accent-deep); }
+.fit-row + .fit-row { margin-top: 16px; }
+.fit-track { height: 20px; margin-top: 6px; border-radius: 4px; background: var(--wash); overflow: hidden; }
+.fit-track span { display: block; width: var(--at); height: 100%; border-radius: 4px 0 0 4px; }
+.fit-linear { background: color-mix(in srgb, var(--accent) 76%, white); }
+.fit-neural { background: var(--accent-deep); }
+/* The line turns to paper where it crosses the bar. */
+.fit-drop { position: absolute; left: var(--at); top: 50px; bottom: 0; border-left: 1px dashed var(--accent-deep); }
+.fit-drop::after { content: ""; position: absolute; left: -1px; bottom: 14px; height: 20px; border-left: 1px solid var(--paper); }
+.fit-axis { display: flex; justify-content: space-between; border-top: 1px solid var(--ink-muted); font-family: var(--font-mono); font-size: var(--text-xs); line-height: 20px; color: var(--ink-soft); }
+.fit-axis span { position: relative; padding-top: 8px; }
+.fit-axis span::before { content: ""; position: absolute; top: 0; left: 50%; height: 5px; border-left: 1px solid var(--ink-muted); }
+.fit-axis span:first-child::before { left: 0; }
+.fit-axis span:last-child::before { left: auto; right: 0; }
+.fit-pipeline { display: flex; gap: 72px; margin-block: 24px 20px; padding-block: 18px; border-block: 1px solid var(--hairline); }
+.fit-pipeline div { position: relative; }
+.fit-pipeline dt { white-space: nowrap; font-size: var(--text-sm); line-height: 1.5; color: var(--ink-soft); }
+.fit-pipeline dd { margin: 0; font-family: var(--font-display); font-size: 30px; line-height: 1.25; letter-spacing: -.02em; }
+.fit-pipeline div + div::before { content: "→" / ""; position: absolute; right: calc(100% + 26px); bottom: 7px; font-size: 20px; line-height: 1.25; color: var(--accent); }
+.fit-note { font-size: var(--text-sm); line-height: 1.55; color: var(--ink-soft); }
+.fit-note a { color: var(--accent-deep); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: var(--underline-offset); }
+.fit-note a:hover { color: var(--ink); }
+
+/* Source code: the banner in a rounded frame, with its line on a chip. */
+.source-art { position: relative; display: block; aspect-ratio: 3 / 2; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-lg); }
+.source-art img { object-fit: cover; transition: scale .6s var(--ease-out); }
+.source-art:hover img { scale: 1.025; }
+.source-open { position: absolute; top: 18px; right: 18px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--paper); border: 1px solid var(--hairline); transition: rotate .3s var(--ease-out); }
+.source-art:hover .source-open { rotate: 45deg; }
+.source-caption { position: absolute; left: 20px; bottom: 20px; padding: 5px 10px; border: 1px solid var(--hairline); border-radius: 6px; background: var(--paper); font-family: var(--font-mono); font-size: var(--text-xs); line-height: 20px; letter-spacing: .08em; white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .project-sequence { --split: minmax(0, 1fr); }
+  .work { row-gap: 32px; }
+  .work-copy { padding-right: 0; }
+  .simplex { grid-template-columns: minmax(0, 1fr); }
+  .simplex-figure { border-left: 0; border-top: 1px solid var(--hairline); }
+  .simplex-copy .work-link { margin-top: 20px; }
+}
+@media (max-width: 700px) {
+  .project-sequence { --pad: 20px; gap: 72px; }
+  .simplex-working { padding: 16px; }
+  .work-standfirst { font-size: 18px; }
+  .lp { font-size: 22px; }
+  .lp i { padding-right: 20px; }
+  .source-open { top: 12px; right: 12px; }
+  .source-caption { left: 12px; bottom: 12px; letter-spacing: .04em; }
+}
+/* On a narrow chart the full line would run into the printed value. */
+@media (max-width: 460px) {
+  .fit-drop { top: 92px; }
+}
+@media (max-width: 360px) {
+  .project-sequence { --pad: 16px; }
+  .work-title { font-size: 28px; }
+  .lp { font-size: 20px; }
+  .simplex-key { gap: 8px; letter-spacing: -.02em; word-spacing: -.25em; }
+  .lp i { padding-right: 10px; font-size: 15px; }
+  .fit-pipeline { gap: 44px; }
+  .fit-pipeline div + div::before { right: calc(100% + 12px); }
+  .simplex-labels span { font-size: 17px; }
+  .source-open { display: none; }
+  .source-caption { bottom: 8px; left: 8px; padding: 3px 8px; letter-spacing: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .source-art img, .work-link svg, .source-open { transition: none; }
+  .source-art:hover img { scale: none; }
+  .source-art:hover .source-open { rotate: none; }
+}

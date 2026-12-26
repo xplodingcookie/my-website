@@ -7,6 +7,9 @@ declare global {
     __lenis?: Lenis;
   }
 }
+/** How long a flight link takes to carry the visitor through the dive. */
+const FLIGHT_SECONDS = 2.8;
+
 export default function SmoothScroll() {
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -82,9 +85,44 @@ export default function SmoothScroll() {
         target.id === "top"
           ? 0
           : target.getBoundingClientRect().top + window.scrollY - 104;
+      /* A flight link takes the visitor down through the whole dive at an
+         unhurried pace; any scroll of their own takes over from it. */
+      const flight = link.hasAttribute("data-flight");
+      /* it gathers speed all the way down, and only the last stretch is
+         spent setting down on the section (the two pieces meet smoothly) */
+      const glide = (t: number) =>
+        t < 0.9 ? 1.1235 * t ** 2.2 : 1 - 10.891 * (1 - t) ** 2;
       if (window.__lenis && !reduced.matches)
-        window.__lenis.scrollTo(top, { duration: 1.05, onComplete: focus });
-      else {
+        window.__lenis.scrollTo(
+          top,
+          flight
+            ? { duration: FLIGHT_SECONDS, easing: glide, onComplete: focus }
+            : { duration: 1.05, onComplete: focus },
+        );
+      else if (flight && !reduced.matches) {
+        /* touch screens scroll natively, so the flight is driven by hand */
+        const from = window.scrollY;
+        const began = performance.now();
+        let stopped = false;
+        const stop = () => {
+          stopped = true;
+        };
+        const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+        events.forEach((name) =>
+          window.addEventListener(name, stop, { once: true, passive: true }),
+        );
+        const step = (now: number) => {
+          if (stopped) return;
+          const t = Math.min((now - began) / (FLIGHT_SECONDS * 1000), 1);
+          window.scrollTo({ top: from + (top - from) * glide(t), behavior: "instant" });
+          if (t < 1) requestAnimationFrame(step);
+          else {
+            events.forEach((name) => window.removeEventListener(name, stop));
+            focus();
+          }
+        };
+        requestAnimationFrame(step);
+      } else {
         window.scrollTo({ top, behavior: "instant" });
         focus();
       }

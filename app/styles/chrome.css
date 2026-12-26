@@ -1,0 +1,136 @@
+/* chrome — header, contact and footer; loads after globals.css */
+
+/* ---------- Header ---------- */
+/* Nothing over the hero; the lavender ground and one hairline once the page moves
+   under it. The bar is fixed and transparent at rest, so it must not swallow presses
+   meant for the page beneath: only its own links and buttons take them. It turns
+   opaque at once, with no fade, so text never shows through after a jump.
+   No filter, blur or transform on anything holding text: they soften it. */
+.site-header { position: fixed; z-index: 40; inset: 0 0 auto; height: 80px; border-bottom: 1px solid transparent; pointer-events: none; }
+.site-header.is-scrolled, .site-header.is-open { background: var(--bg); border-color: var(--hairline); }
+.header-inner > *, .mobile-nav { pointer-events: auto; }
+.header-inner { width: var(--page); height: 100%; margin: auto; display: flex; align-items: center; gap: 32px; font-family: var(--font-ui); }
+
+.brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-right: auto; font-size: 18px; font-weight: 600; line-height: 24px; white-space: nowrap; }
+/* The artwork has transparent margins; pull its outline onto the page edge. */
+/* The frog lifts and grows a little under the pointer, with a slight overshoot. */
+/* The wrapper hops on a press; the image inside keeps the hover lift. */
+.brand-frog { display: block; margin-left: -6px; line-height: 0; transform-origin: 50% 84%; }
+.brand img { transform-origin: 50% 84%; transition: transform .26s cubic-bezier(.34, 1.3, .64, 1); }
+.brand:hover img, .brand:focus-visible img { transform: translateY(-2px) scale(1.06); }
+@media (prefers-reduced-motion: reduce) { .brand img { transition: none; } }
+.brand-dot { color: var(--accent); }
+
+.desktop-nav { display: flex; align-items: center; gap: 28px; }
+.nav-link { position: relative; display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 500; line-height: 20px; color: var(--ink-soft); transition: color .2s; }
+.nav-link:hover, .nav-link[aria-current] { color: var(--accent-deep); }
+/* A dot under the section being read. */
+.nav-link[aria-current]::after { content: ""; position: absolute; bottom: 4px; left: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+
+/* The one quiet button: an outline that fills with paper. */
+.resume-link, .contact-links a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--hairline); border-radius: var(--radius); font-size: 15px; font-weight: 500; line-height: 20px; color: var(--ink); transition: background-color .2s, border-color .2s; }
+.resume-link:hover, .contact-links a:hover { background: var(--paper); border-color: var(--accent); }
+.resume-link svg { color: var(--accent-deep); transition: transform .25s var(--ease-out); }
+.resume-link:hover svg { transform: translate(2px, -2px); }
+
+.menu-toggle { display: none; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+.mobile-nav { display: none; }
+
+@media (max-width: 900px) {
+  .desktop-nav { display: none; }
+  .header-inner { gap: 12px; }
+  .menu-toggle { display: flex; margin-right: -10px; }
+  .menu-toggle:hover { color: var(--accent-deep); }
+  .menu-toggle:focus-visible { outline-offset: -4px; }
+  .mobile-nav { display: flex; flex-direction: column; padding: 8px calc((100% - var(--page)) / 2) 12px; background: var(--bg); border-radius: 0 0 var(--radius-lg) var(--radius-lg); box-shadow: 0 1px 0 var(--hairline), 0 24px 40px -24px rgb(74 56 140 / .25); max-height: calc(100svh - 80px); overflow-y: auto; }
+  .mobile-nav a { display: flex; align-items: center; justify-content: space-between; min-height: 60px; border-bottom: 1px solid var(--hairline); font-family: var(--font-ui); font-size: 20px; font-weight: 500; }
+  .mobile-nav a:last-child { border-bottom: 0; }
+  .mobile-nav a:hover, .mobile-nav a[aria-current] { color: var(--accent-deep); }
+  .mobile-nav a[aria-current]::after { content: ""; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--accent); }
+  .mobile-nav a:focus-visible { outline-offset: -2px; }
+}
+@media (max-width: 700px) {
+  .site-header { height: 68px; }
+  .brand { gap: 6px; }
+  .brand-frog { margin-left: -5px; }
+  .brand img { width: 36px; height: 36px; }
+  .header-inner .resume-link { gap: 6px; padding: 0 12px; }
+  .mobile-nav { max-height: calc(100svh - 68px); }
+}
+@media (max-width: 360px) { .header-inner .resume-link svg { display: none; } }
+@media (max-width: 900px) and (max-height: 600px) { .mobile-nav a { min-height: 48px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-nav { animation: menu-open .2s var(--ease-out); }
+  @keyframes menu-open { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0 0 -48px); } }
+}
+
+/* ---------- Contact ---------- */
+/* The one centred section: a large title, the line, three buttons, the address. */
+#contact { --title-size: clamp(45px, 6.5vw, 86px); --title-gap: 26px; padding-top: 52px; padding-bottom: 100px; text-align: center; }
+#contact .section-kicker { margin-bottom: 65px; }
+#contact .section-title { line-height: 1.12; letter-spacing: -.045em; }
+#contact .section-title-line { margin-left: 0; }
+.contact-line { margin: 0; color: var(--ink-soft); }
+
+.contact-links { display: flex; justify-content: center; gap: 12px; margin: 32px 0; padding: 0; list-style: none; }
+.contact-links a { gap: 12px; background: color-mix(in srgb, var(--paper) 35%, transparent); }
+.contact-links svg { width: 17px; height: 17px; }
+.contact-arrow { color: var(--ink-muted); }
+
+.email { position: relative; }
+.email-button { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 15px; min-height: 44px; padding: 0; font-family: var(--font-ui); font-size: clamp(18px, 2.4vw, 28px); font-weight: 400; line-height: 1.5; letter-spacing: -.02em; white-space: nowrap; color: var(--accent-deep); }
+.email-address { position: relative; }
+.email-address::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform .35s; }
+.email-button:hover .email-address::after, .email-button:focus-visible .email-address::after { transform: scaleX(1); transform-origin: left; }
+
+.paper-plane { display: block; width: 100%; height: 100%; overflow: visible; stroke: var(--ink); stroke-width: .75px; stroke-linejoin: round; }
+.paper-plane path { vector-effect: non-scaling-stroke; }
+.paper-plane-under { fill: white; }
+/* The shadow the near wing drops on the body. */
+.paper-plane-shade { fill: color-mix(in srgb, var(--accent) 22%, white); stroke: none; }
+.email-plane { position: relative; flex: none; width: 1.15em; height: 1.15em; transition: transform .3s var(--ease-out); }
+.email-parked { display: block; width: 100%; height: 100%; }
+.email-flight { position: absolute; inset: 0; pointer-events: none; }
+.email-trail { position: absolute; top: 50%; left: 50%; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+
+/* Hangs in the space below, so the section keeps its shape. The hint waits for a pointer or focus. */
+.email-status { position: absolute; inset: calc(100% + 8px) 0 auto; margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-soft); }
+.email-status[data-status="idle"] { visibility: hidden; }
+.email-button:hover ~ .email-status, .email-button:focus-visible ~ .email-status { visibility: visible; }
+.email-status[data-status="copied"] { font-weight: 500; color: var(--accent-deep); }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .email-button:hover .email-plane { transform: translate(2px, -3px) rotate(-6deg); }
+}
+@media (max-width: 700px) {
+  #contact { --title-size: 43px; padding-top: 0; padding-bottom: 72px; }
+  #contact .section-kicker { margin-bottom: 42px; }
+  .contact-links { gap: 8px; margin: 25px 0; }
+  .contact-links a { gap: 8px; padding: 0 12px; }
+  .contact-arrow { display: none; }
+}
+@media (max-width: 360px) {
+  .contact-links { gap: 6px; }
+  .contact-links a { gap: 6px; padding: 0 7px; font-size: 13px; }
+}
+
+/* ---------- Footer ---------- */
+/* The hairline is the ground the frog sits on. */
+.colophon { width: var(--page); margin-inline: auto; font-family: var(--font-ui); font-size: 15px; color: var(--ink-soft); }
+.frog-ground { position: relative; height: 60px; }
+.frog { position: absolute; left: -9px; bottom: -9.5px; width: 60px; height: 60px; cursor: pointer; }
+.frog:focus-visible { outline-offset: 0; }
+.frog-body { display: block; transform-origin: 50% 84%; }
+.frog-motto { position: absolute; left: 54px; bottom: 9px; margin: 0; line-height: 20px; white-space: nowrap; transition: opacity .2s; }
+.frog-motto[data-hushed] { opacity: 0; }
+.frog-says { position: absolute; left: 56px; bottom: 26px; font-size: 18px; font-style: italic; line-height: 1; white-space: nowrap; color: var(--ink); transform-origin: 0 100%; pointer-events: none; }
+/* Clear of the froglets hopping past underneath. */
+.frog-says[data-parade] { bottom: 45px; }
+.froglet { position: absolute; left: 14px; bottom: -4px; pointer-events: none; }
+.colophon-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 72px; border-top: 1px solid var(--hairline); }
+.colophon-row p { margin: 0; }
+.colophon-row a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; transition: color .2s; }
+.colophon-row a:hover { color: var(--accent-deep); }
+.colophon-row a:hover span { text-decoration: underline; text-underline-offset: var(--underline-offset); }
+.colophon-row svg { transition: transform .25s var(--ease-out); }
+.colophon-row a:hover svg { transform: translateY(-3px); }

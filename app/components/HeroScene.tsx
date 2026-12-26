@@ -2,24 +2,70 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
+import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { MotionValue } from "framer-motion";
 import HeroFallback from "./HeroFallback";
+import { cameraY, cameraZ, FOV, SCENE_LIFT } from "./hero/course";
+import { foldPaper, REST_DIHEDRAL } from "./hero/paperDart";
 
-const END_Z = -6.5;
+const FIELD_OPACITY = 0.4;
+/* The route past the solid, relative to the flight line: near misses set
+   against pieces further out, then clear air for the last stretch. Each entry
+   is one of the resting satellites' places in the dive: x, y, z, size. */
+const ROUTE = [
+  [1.9, 0.7, -1, 0.2],
+  [-2.2, 1, -1.6, 0.3],
+  [-1, -0.6, -2.4, 0.42],
+  [2.6, -1.1, -3, 0.5],
+  [1.05, 0.66, -4, 0.34],
+  [-2.4, -0.5, -4.2, 0.24],
+  [-1.5, 1.25, -5, 0.46],
+  [0.95, -0.74, -5.9, 0.5],
+  [3, 0.9, -6.4, 0.3],
+  [-1, 0.6, -7.4, 0.4],
+  [2.2, -1.5, -7.8, 0.34],
+  [-2.8, -1.2, -8.6, 0.6],
+  [1.2, 0.8, -9.4, 0.46],
+  [-1.2, -0.9, -10.4, 0.3],
+  [3.1, -0.3, -11.2, 0.4],
+  [-3.2, 1, -12, 0.44],
+] as const;
+/* Constellations in the distance, each drawn as one piece. */
+const CLUSTERS = [
+  [4.4, 1.7, -8],
+  [-4.8, 1.5, -10.5],
+  [5.2, -1.9, -13.5],
+  [-4.4, -2.1, -15.5],
+] as const;
 export default function HeroScene({
   progress,
   paused,
   reduced,
+  entered,
+  onSolidChange,
 }: {
   progress: MotionValue<number>;
   paused: boolean;
   reduced: boolean;
+  /** The first solid holds back until the page is ready to show it. */
+  entered: boolean;
+  /** Called with the solid's index each time the wireframe changes shape. */
+  onSolidChange?: (index: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pausedRef = useRef(paused);
   const reducedRef = useRef(reduced);
+  const enteredRef = useRef(entered);
+  const solidChangeRef = useRef(onSolidChange);
   const resumeRef = useRef<() => void>(() => {});
   const [ready, setReady] = useState(false);
+  useEffect(() => {
+    enteredRef.current = entered;
+    solidChangeRef.current = onSolidChange;
+  }, [entered, onSolidChange]);
   useEffect(() => {
     pausedRef.current = paused;
     reducedRef.current = reduced;
@@ -28,7 +74,6 @@ export default function HeroScene({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    let SCENE_LIFT = 0.55;
     let active = false;
     let copyTopRatio = 0.65;
     const projected = new THREE.Vector3();
@@ -44,60 +89,103 @@ export default function HeroScene({
       return;
     }
     setReady(true);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
     const scene = new THREE.Scene();
+    /* everything drawn with the pen uses the page's own ink */
+    const ink = new THREE.Color(
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--ink")
+        .trim() || "black",
+    );
 
-    /* generated environment map — makes the crane's pearlescent material
-       sing. Only mesh materials sample it; the wireframes are unaffected. */
+    /* generated environment map, for the sheen on the paper */
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     const environment = pmrem.fromScene(room, 0.04);
+    scene.environment = environment.texture;
+    /* enough of the room for a sheen on the paper, not so much that the top
+       of the wings burns out to white */
+    scene.environmentIntensity = 0.55;
     room.dispose();
-    const envTexture = environment.texture;
-    scene.environment = envTexture;
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
 
     /* start further back on narrow screens so the solid isn't wall-to-wall */
     let startZ = 5.5;
     camera.position.z = startZ;
 
     /* ── Geometries and helper ── */
+    const CUBE = 2 / Math.sqrt(3);
     const geometries = [
       new THREE.TetrahedronGeometry(1),
-      new THREE.BoxGeometry(1, 1, 1),
+      /* edge 2/√3 puts the cube on the same unit sphere as the others */
+      new THREE.BoxGeometry(CUBE, CUBE, CUBE),
       new THREE.OctahedronGeometry(1),
       new THREE.DodecahedronGeometry(1),
       new THREE.IcosahedronGeometry(1),
     ];
+    /* One point per vertex. The solids repeat a vertex for every face that
+       meets there, which would print a translucent dot several times over. */
+    const verticesOf = (edges: THREE.EdgesGeometry) => {
+      const source = edges.getAttribute("position");
+      const seen = new Map<string, number[]>();
+      for (let i = 0; i < source.count; i++) {
+        const v = [source.getX(i), source.getY(i), source.getZ(i)];
+        seen.set(v.map((n) => Math.round(n * 1e3)).join(), v);
+      }
+      return new THREE.BufferGeometry().setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute([...seen.values()].flat(), 3),
+      );
+    };
+    /* Round dots with a one-pixel soft edge, capped so that a vertex passing
+       close to the camera stays in proportion to its lines. */
+    const dotMaterial = (size: number, opacity: number, cap: number) => {
+      const material = new THREE.PointsMaterial({
+        color: ink,
+        size,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+      });
+      material.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader.replace(
+          "#include <fog_vertex>",
+          `#include <fog_vertex>
+          gl_PointSize = min(gl_PointSize, ${(cap * renderer.getPixelRatio()).toFixed(1)});`,
+        );
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          `float edge = length(gl_PointCoord - 0.5);
+          diffuseColor.a *= 1.0 - smoothstep(0.5 - fwidth(edge), 0.5, edge);
+          #include <opaque_fragment>`,
+        );
+      };
+      material.customProgramCacheKey = () => `dot-${cap}`;
+      return material;
+    };
+    /* Line widths are in CSS pixels, so the drawing keeps one weight on every
+       screen density. */
     const createPoly = (
       g: THREE.BufferGeometry,
-      opacity = 1,
-      pointSize = 0.05,
+      { opacity = 1, width = 1.4, dot = 0.09, cap = 11 } = {},
     ) => {
       const group = new THREE.Group();
+      const edges = new THREE.EdgesGeometry(g);
       group.add(
-        new THREE.LineSegments(
-          new THREE.EdgesGeometry(g),
-          new THREE.LineBasicMaterial({
-            color: 0x17171d,
+        new LineSegments2(
+          new LineSegmentsGeometry().fromEdgesGeometry(edges),
+          new LineMaterial({
+            color: ink,
+            linewidth: width,
             transparent: true,
             opacity,
+            depthWrite: false,
           }),
         ),
+        new THREE.Points(verticesOf(edges), dotMaterial(dot, opacity, cap)),
       );
-      group.add(
-        new THREE.Points(
-          g,
-          new THREE.PointsMaterial({
-            color: 0x17171d,
-            size: pointSize,
-            transparent: true,
-            opacity,
-            sizeAttenuation: true,
-          }),
-        ),
-      );
+      edges.dispose();
       return group;
     };
 
@@ -107,177 +195,41 @@ export default function HeroScene({
     scene.add(holder);
     // Cache the five original solids instead of allocating on every morph.
     const solids = geometries.map((g) => createPoly(g));
+    const solidLines = solids.map(
+      (solid) => (solid.children[0] as LineSegments2).material,
+    );
     let idx = 0;
     let current = solids[idx];
     holder.add(current);
+    solidChangeRef.current?.(idx);
 
-    /* ── Paper-plane companion: a classic dart folded from pearlescent
-       paper — pinched keel below, long narrow wings in layered fold
-       panels. Hidden at rest; it fades in as the dive begins. ── */
-    const planeMats: THREE.Material[] = [];
-    const inkMats: THREE.Material[] = [];
-
-    /* the site's gradient as paint: indigo → violet → sky */
-    const GRAD = [
-      new THREE.Color(0x6366f1), // indigo-500
-      new THREE.Color(0xa855f7), // purple-500
-      new THREE.Color(0x38bdf8), // sky-400
-    ];
-    const gradAt = (t: number) => {
-      const x = THREE.MathUtils.clamp(t, 0, 1) * (GRAD.length - 1);
-      const i = Math.min(Math.floor(x), GRAD.length - 2);
-      return new THREE.Color().lerpColors(GRAD[i], GRAD[i + 1], x - i);
-    };
-
-    /* pearlescent origami paper: per-vertex gradient + clearcoat glints +
-       thin-film iridescence, so the hue shifts as the dart banks */
-    const paper = (
-      tris: number[],
-      colorAt: (x: number, y: number, z: number) => THREE.Color,
-    ) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(tris, 3));
-      const cols: number[] = [];
-      for (let i = 0; i < tris.length; i += 3) {
-        const c = colorAt(tris[i], tris[i + 1], tris[i + 2]);
-        cols.push(c.r, c.g, c.b);
-      }
-      g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
-      g.computeVertexNormals();
-      const mat = new THREE.MeshPhysicalMaterial({
-        vertexColors: true,
-        roughness: 0.4,
-        metalness: 0,
-        clearcoat: 0.8,
-        clearcoatRoughness: 0.35,
-        iridescence: 0.9,
-        iridescenceIOR: 1.35,
-        iridescenceThicknessRange: [120, 480],
-        envMapIntensity: 1.1,
-        /* soft self-light floor so no facet ever drops out */
-        emissive: 0xffffff,
-        emissiveIntensity: 0.1,
-        flatShading: true,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0,
-      });
-      planeMats.push(mat);
-      const mesh = new THREE.Mesh(g, mat);
-      const ink = new THREE.LineBasicMaterial({
-        color: 0x17171d,
-        transparent: true,
-        opacity: 0,
-      });
-      inkMats.push(ink);
-      mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 15), ink));
-      return mesh;
-    };
-
-    const plane = new THREE.Group();
-    const pearlWhite = new THREE.Color(0xffffff);
-    const lavender = new THREE.Color(0xc4b5fd);
-
-    /* keel: the pinched body fold under the wings — a shallow tent of two
-       faces meeting at the centre crease, deepest at the rear */
-    plane.add(
-      paper(
-        [
-          0, 0.02, -0.72, -0.02, -0.18, 0.42, 0, 0.04, 0.48, 0, 0.02, -0.72, 0,
-          0.04, 0.48, 0.02, -0.18, 0.42,
-        ],
-        /* pearl at the crease shading to lavender at the keel's depth */
-        (_x, y) =>
-          pearlWhite
-            .clone()
-            .lerp(lavender, THREE.MathUtils.clamp((0.02 - y) / 0.22, 0, 1)),
-      ),
-    );
-
-    /* wings: long and narrow like a real dart, each in two panels — the
-       inner strip dips toward the body and the main panel rises past the
-       fold line, so the layered folds catch the light separately */
-    const makeWing = (dir: 1 | -1) => {
-      const wing = new THREE.Group();
-      wing.position.set(0, 0.02, 0);
-      wing.add(
-        paper(
-          [
-            /* inner fold strip along the body */
-            0,
-            0,
-            -0.72,
-            dir * 0.11,
-            -0.012,
-            0.46,
-            0,
-            0.015,
-            0.48,
-            /* main wing panel, rising from the fold line to the tip */
-            0,
-            0,
-            -0.72,
-            dir * 0.44,
-            0.055,
-            0.4,
-            dir * 0.11,
-            -0.012,
-            0.46,
-          ],
-          /* span gradient: near-white at the body, indigo → sky at the tip */
-          (x) =>
-            Math.abs(x) < 0.115
-              ? pearlWhite.clone().lerp(gradAt(0.1), Math.abs(x) / 0.115)
-              : gradAt(Math.abs(x) / 0.44),
-        ),
-      );
-      return wing;
-    };
-    const leftWing = makeWing(-1);
-    const rightWing = makeWing(1);
-    plane.add(leftWing, rightWing);
-
+    /* ── The paper plane ── */
+    /* Hidden at rest; it fades in as the dive begins. */
+    const { group: plane, leftWing, rightWing, show: showPlane } = foldPaper(ink);
     plane.scale.setScalar(0.9);
-    plane.position.set(0.4, SCENE_LIFT - 0.45, startZ - 2.8);
     plane.rotation.set(-0.06, 0, 0);
+    showPlane(0);
     scene.add(plane);
 
-    /* mostly-ambient lighting: bright paper everywhere, gentle facet
-       shading — a hard key light turns the undersides into grey shards.
-       The wireframe solids use unlit materials and are unaffected. */
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xe6dff7, 2.3));
-    const sun = new THREE.DirectionalLight(0xfff6e8, 0.7);
+    /* mostly ambient: bright paper everywhere with gentle shading. A hard key
+       light turns the undersides into grey shards. The line work is unlit. */
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xf1ebff, 2.0));
+    const sun = new THREE.DirectionalLight(0xfff6e8, 0.8);
     sun.position.set(-2, 3, 2);
     scene.add(sun);
 
-    let flutterPhase = 0;
-    let prevPlaneX = plane.position.x;
-    let prevPlaneY = plane.position.y;
-    let smoothVx = 0;
-    let smoothVy = 0;
-    let divePitch = 0;
-
-    /* ── Field: small solids scattered along the flight path so the space
-       ahead stays alive — placed on a golden-angle spiral around the
-       camera axis, never dead-centre in the way ── */
-    const FIELD_COUNT = 14;
+    /* ── Field: small solids set around the solid at rest, and along the
+       flight path once the dive begins ── */
+    const FIELD_COUNT = ROUTE.length;
     const fieldSpin: number[] = [];
     const field = new THREE.Group();
     for (let i = 0; i < FIELD_COUNT; i++) {
-      const angle = i * 2.399963; // golden angle
-      const radius = 1.3 + (i % 3) * 0.55;
-      const size = 0.14 + (i % 4) * 0.06;
-      const piece = createPoly(
-        geometries[i % geometries.length].clone(),
-        0.28,
-        0.02,
-      );
-      piece.scale.setScalar(size);
-      piece.position.set(
-        Math.cos(angle) * radius,
-        SCENE_LIFT + Math.sin(angle) * radius * 0.7,
-        -0.6 - i * 0.5,
-      );
+      const piece = createPoly(geometries[i % geometries.length], {
+        opacity: FIELD_OPACITY,
+        width: 1,
+        dot: 0.034,
+        cap: 7,
+      });
       piece.rotation.set(i * 0.7, i * 1.3, 0);
       fieldSpin.push(0.002 + (i % 5) * 0.0012);
       field.add(piece);
@@ -288,6 +240,155 @@ export default function HeroScene({
         (object) => (object as THREE.Mesh).material as THREE.Material,
       ),
     );
+
+    const clusters = CLUSTERS.map(([x, y, z], c) => {
+      const pieces = Array.from({ length: 5 }, (_, i) => {
+        const angle = i * 2.399963 + c;
+        const size = 0.12 + ((i * 3 + c) % 5) * 0.07;
+        const reach = 0.35 + i * 0.27;
+        return geometries[(i + c) % geometries.length]
+          .clone()
+          .rotateX(i + c)
+          .scale(size, size, size)
+          .translate(
+            Math.cos(angle) * reach,
+            Math.sin(angle) * reach,
+            Math.sin(i * 2.1 + c) * 0.8,
+          );
+      });
+      const merged = mergeGeometries(
+        pieces.map((piece) => (piece.index ? piece.toNonIndexed() : piece)),
+      );
+      const cluster = createPoly(merged, { opacity: 0, width: 1, dot: 0.04, cap: 5 });
+      [...pieces, merged].forEach((geometry) => geometry.dispose());
+      cluster.position.set(x, SCENE_LIFT + y, z);
+      scene.add(cluster);
+      return cluster;
+    });
+    const clusterMaterials = clusters.map((piece) =>
+      piece.children.map(
+        (object) => (object as THREE.Mesh).material as THREE.Material,
+      ),
+    );
+
+    /* ── Resting composition: the solid fills the clear space above the
+       introduction, with the satellites set out to either side of it. All of
+       it eases onto the flight line over the first stretch of the dive. ── */
+    const restDepth = ROUTE.map((_, i) => -0.6 - i * 0.5);
+    /* Four sizes, dealt to each side in turn (odd places stand on the left,
+       even on the right) so both get large and small ones. Later places sit
+       deeper, so they are drawn a little bigger to hold their size on screen. */
+    const REST_SIZES = [0.2, 0.3, 0.14, 0.25];
+    const restFullSize = ROUTE.map(
+      (_, i) =>
+        REST_SIZES[(Math.floor(i / 2) + (i % 2 ? 0 : 2)) % 4] * (1 + i * 0.035),
+    );
+    /* what each one is drawn at, once composeRest has found it room */
+    const restSize = [...restFullSize];
+    const flightPath = ROUTE.map(
+      ([x, y, z]) => new THREE.Vector3(x, SCENE_LIFT + y, z),
+    );
+    const restPath = flightPath.map((position) => position.clone());
+    const restVisible = flightPath.map(() => 1);
+    const rest = { y: SCENE_LIFT, scale: 1 };
+    let reveal = 0;
+    let lift = SCENE_LIFT;
+
+    const composeRest = (w: number, h: number, copyTop: number, head: number) => {
+      const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+      /* world units per pixel, one unit in front of the camera */
+      const unit = (2 * half) / h;
+      const top = Math.max(h * 0.035, head);
+      const room = Math.max(copyTop - top - h * 0.03, 120);
+      /* The solid takes four fifths of the clear space, so no vertex reaches
+         the labels above or the greeting below as it turns. */
+      const radius = Math.min(room * 0.4, w * 0.35);
+      const centre = top + room / 2;
+      rest.scale = radius * unit * startZ;
+      rest.y = (h / 2 - centre) * unit * startZ;
+
+      /* Satellites stand in eight evenly spaced rows on each side of the
+         solid, alternating between a column close to it and one further out,
+         each nudged a little so the grid does not show. The two sides stagger
+         their columns, so they balance without mirroring. One with no room
+         (narrow screens) waits for the dive. */
+      const ROWS = 8;
+      const placed: { x: number; y: number; r: number }[] = [];
+      restPath.forEach((place, i) => {
+        const depth = startZ - restDepth[i];
+        const left = i % 2 === 1;
+        const slot = Math.floor(i / 2);
+        /* 3 and 5 are coprime to 8: each side fills every row once, in an
+           order that mixes the sizes up the column */
+        const row = (slot * (left ? 3 : 5) + (left ? 0 : 2)) % ROWS;
+        const outer = (row + (left ? 0 : 1)) % 2 === 1;
+        let r = 0;
+        let x = 0;
+        let y = 0;
+        let fits = false;
+        /* a crowded one is drawn smaller before it is left out */
+        for (const shrink of [1, 0.85, 0.7, 0.55]) {
+          restSize[i] = restFullSize[i] * shrink;
+          r = restSize[i] / (unit * depth);
+          const top = room / 2 - r;
+          const bottom = -(room / 2 - Math.max(r, h * 0.085));
+          y =
+            top +
+            ((row + 0.5) / ROWS) * (bottom - top) +
+            Math.sin(i * 12.9898) * room * 0.012;
+          const clear = radius * 1.18 + r;
+          x =
+            (left ? -1 : 1) *
+            Math.min(
+              Math.max(
+                Math.sqrt(Math.max(clear * clear - y * y, 0)),
+                radius * 0.95,
+              ) +
+                (outer ? 0.95 : 0.2) * radius +
+                Math.cos(i * 78.233) * radius * 0.07,
+              w / 2 - r - 10,
+            );
+          const px = x;
+          const py = y;
+          const pr = r;
+          fits =
+            slot < ROWS &&
+            Math.hypot(px, py) > radius * 1.06 + pr &&
+            placed.every(
+              (p) => Math.hypot(p.x - px, p.y - py) > p.r + pr + 10,
+            );
+          if (fits) break;
+        }
+        restVisible[i] = fits ? 1 : 0;
+        if (fits) placed.push({ x, y, r });
+        place.set(
+          x * unit * depth,
+          (h / 2 - centre + y) * unit * depth,
+          restDepth[i],
+        );
+      });
+    };
+    const applyRest = (pr: number) => {
+      const k = 1 - THREE.MathUtils.smoothstep(pr, 0, 0.18);
+      /* going through the solid its edges open out and the pen presses harder,
+         so they are felt going past */
+      const through =
+        1 - THREE.MathUtils.smoothstep(Math.abs(camera.position.z), 0.4, 2.4);
+      holder.scale.setScalar(
+        THREE.MathUtils.lerp(1, rest.scale, k) * (1 + through * 0.25),
+      );
+      solidLines.forEach((material) => {
+        material.linewidth = 1.4 + through * 1.4;
+      });
+      /* the solid holds its height until the introduction has faded, so it
+         never sinks through the words */
+      const settle = THREE.MathUtils.smoothstep(pr, 0.06, 0.2);
+      lift = THREE.MathUtils.lerp(rest.y, SCENE_LIFT, settle);
+      field.children.forEach((piece, i) => {
+        piece.position.lerpVectors(flightPath[i], restPath[i], k);
+        piece.scale.setScalar(THREE.MathUtils.lerp(ROUTE[i][3], restSize[i], k));
+      });
+    };
 
     const updateFieldOpacity = (pr: number) => {
       camera.updateMatrixWorld();
@@ -302,13 +403,49 @@ export default function HeroScene({
             copyTopRatio - 0.08,
             copyTopRatio,
           );
+        /* in the dive, distance is drawn fainter */
+        const depth = camera.position.z - piece.position.z;
+        const inFlight = 0.62 - 0.4 * THREE.MathUtils.smoothstep(depth, 1, 11);
         const opacity =
-          0.28 * THREE.MathUtils.lerp(clearance, 1, Math.min(pr / 0.13, 1));
+          reveal *
+          THREE.MathUtils.lerp(
+            FIELD_OPACITY * clearance * restVisible[i],
+            inFlight,
+            Math.min(pr / 0.1, 1),
+          );
         fieldMaterials[i].forEach((material) => {
           material.opacity = opacity;
         });
       });
+      clusterMaterials.forEach((materials, i) => {
+        const depth = camera.position.z - clusters[i].position.z;
+        const opacity =
+          0.34 *
+          reveal *
+          THREE.MathUtils.smoothstep(pr, 0.1, 0.24) *
+          (1 - 0.6 * THREE.MathUtils.smoothstep(depth, 5, 18));
+        clusters[i].visible = opacity > 0.01;
+        materials.forEach((material) => {
+          material.opacity = opacity;
+        });
+      });
     };
+
+    /* ── The flight ── */
+    /* The camera follows the scroll through a damper, and the plane rides the
+       air a fixed way ahead of it. */
+    let eyeAt = 0;
+    let airX = 0.4;
+    let airY = SCENE_LIFT - 0.45;
+    let airVx = 0;
+    let airVy = 0;
+    let divePitch = 0;
+    let flutterPhase = 0;
+    const { clamp, lerp, smoothstep: ease } = THREE.MathUtils;
+    const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    /* an upright screen sees less to either side, so it flies further off */
+    const ahead = () => (camera.aspect < 0.9 ? 4.4 : 2.8);
+    const planeShown = (p: number) => clamp((p - 0.04) / 0.08, 0, 1);
 
     /* ── Pointer tracking ── */
     const pointer = { x: 0, y: 0 };
@@ -330,22 +467,23 @@ export default function HeroScene({
     const resize = () => {
       const { clientWidth: w, clientHeight: h } = canvas;
       renderer.setSize(w, h, false);
+      if (!w || !h) return;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       startZ = camera.aspect < 0.9 ? 6.6 : 5.5;
-      const previousLift = SCENE_LIFT;
-      SCENE_LIFT = camera.aspect < 0.9 && h < 600 ? 1.65 : 0.55;
-      holder.scale.setScalar(camera.aspect < 0.9 && h < 600 ? 0.85 : 1);
-      const copy = canvas.closest("section")?.querySelector("[data-hero-copy]");
-      if (copy)
-        copyTopRatio =
-          (copy.getBoundingClientRect().top -
-            canvas.getBoundingClientRect().top) /
-          h;
-      field.children.forEach((piece) => {
-        piece.position.y += SCENE_LIFT - previousLift;
-      });
-      holder.position.y = SCENE_LIFT;
+      /* offsetTop ignores the copy's scroll-driven scale, so a resize or a
+         refresh in mid-flight measures the same resting layout */
+      const copy = canvas
+        .closest("section")
+        ?.querySelector<HTMLElement>("[data-hero-copy]");
+      const copyTop = copy ? copy.offsetTop : h * 0.65;
+      copyTopRatio = copyTop / h;
+      /* the corner labels: the drawing starts beneath them */
+      const label = canvas
+        .closest("section")
+        ?.querySelector<HTMLElement>("[data-hero-corners]");
+      const head = label ? label.offsetTop + label.offsetHeight + 8 : 0;
+      composeRest(w, h, copyTop, head);
       syncCamera();
       renderer.render(scene, camera);
     };
@@ -354,12 +492,10 @@ export default function HeroScene({
     const SHRINK_DUR = 0.2;
     const GROW_DUR = 0.8;
     const START_TO_START_MS = 3500;
-    const FIRST_DELAY_MS = 100;
 
     const easeInCubic = (x: number) => x * x * x;
     const easeOutBack = (x: number, s = 1.70158) =>
       --x * x * ((s + 1) * x + s) + 1;
-    const smoothstep = (x: number) => x * x * (3 - 2 * x);
 
     /* ── Transition state machine ── */
     type Phase = "idle" | "shrinking" | "growing";
@@ -373,7 +509,16 @@ export default function HeroScene({
       }
     };
 
-    let nextMorph = FIRST_DELAY_MS / 1000;
+    /* The first solid grows in with the introduction, then the cycle runs. */
+    let started = false;
+    let nextMorph = Infinity;
+    current.scale.setScalar(0);
+    const begin = () => {
+      started = true;
+      phase = "growing";
+      t = 0;
+      nextMorph = elapsed + START_TO_START_MS / 1000;
+    };
 
     /* ── Animation loop ── */
     let rafId = 0;
@@ -382,127 +527,122 @@ export default function HeroScene({
     const tick = (now: number) => {
       rafId = 0;
       if (!active || pausedRef.current || reducedRef.current) return;
-      const dt = Math.min(lastTime ? (now - lastTime) / 1000 : 1 / 60, 0.05);
+      const dt = clamp(lastTime ? (now - lastTime) / 1000 : 1 / 60, 0.001, 0.05);
       lastTime = now;
       elapsed += dt;
+      if (!started && enteredRef.current) begin();
+      if (started) reveal = Math.min(reveal + dt / GROW_DUR, 1);
       if (elapsed >= nextMorph) {
-        trigger();
-        nextMorph += START_TO_START_MS / 1000;
+        /* never change shape while the camera is on its way through */
+        const passing = camera.position.z < 3.4 && camera.position.z > -1.4;
+        if (!passing) trigger();
+        nextMorph = elapsed + START_TO_START_MS / 1000;
       }
 
       current.rotation.x += 0.6 * dt;
       current.rotation.y += 0.78 * dt;
 
-      /* camera dive: scroll progress → dolly through both solids, damped */
       const pr = progress.get();
-      const targetZ = startZ + (END_Z - startZ) * pr;
-      const targetY = SCENE_LIFT * smoothstep(Math.min(pr / 0.35, 1));
-      camera.position.z += (targetZ - camera.position.z) * 0.09;
-      camera.position.y += (targetY - camera.position.y) * 0.09;
+      eyeAt += (pr - eyeAt) * (1 - Math.exp(-dt * 5.7));
+
+      camera.position.z = cameraZ(eyeAt, startZ);
+      camera.position.y = cameraY(eyeAt);
 
       /* pointer tilt fades as the dive takes over, so the flight stays true */
-      const steer = 1 - Math.min(pr * 2.5, 1);
-      holder.rotation.x += (pointer.y * 0.3 * steer - holder.rotation.x) * 0.04;
-      holder.rotation.y += (pointer.x * 0.4 * steer - holder.rotation.y) * 0.04;
-      holder.position.y = SCENE_LIFT + Math.sin(elapsed * 0.8) * 0.05;
+      const steering = 1 - Math.min(eyeAt * 3, 1);
+      holder.rotation.x +=
+        (pointer.y * 0.3 * steering - holder.rotation.x) * 0.04;
+      holder.rotation.y +=
+        (pointer.x * 0.4 * steering - holder.rotation.y) * 0.04;
+      applyRest(eyeAt);
+      holder.position.y = lift + Math.sin(elapsed * 0.8) * 0.05;
+
       camera.position.x +=
-        (pointer.x * 0.12 * steer - camera.position.x) * 0.04;
+        (pointer.x * 0.12 * steering - camera.position.x) * (1 - Math.exp(-dt * 2.5));
 
       /* the dart fades in as the dive begins and leads the flight */
-      const planeVis = THREE.MathUtils.clamp((pr - 0.04) / 0.08, 0, 1);
-      for (const mat of planeMats) mat.opacity = planeVis;
-      for (const mat of inkMats) mat.opacity = planeVis * 0.45;
+      showPlane(planeShown(pr));
 
-      /* fly-by: as the dart reaches the hero solid it breaks off its
-         wander and rounds the solid like a pylon turn — swinging wide
-         to one side while rising to the solid's waist, then settling
-         back onto its path. Staying at screen-centre height keeps the
-         whole turn in frame. Keyed to the dart's own z so it plays
-         forward on the dive and scrubs backward on scroll-up. */
-      const planeZ = camera.position.z - 2.8;
-      const flyby = THREE.MathUtils.clamp((2.2 - planeZ) / 4.4, 0, 1);
-      const flybyW = Math.sin(flyby * Math.PI); // 0 → 1 → 0 across the pass
-      const orbitX = flybyW * 1.4;
-      const orbitY = flybyW * 0.35;
+      /* Fly-by: as the dart reaches the solid it breaks off its wander and
+         rounds it like a pylon turn, swinging wide to one side and rising to
+         the solid's waist, then settling back onto its path. Keyed to the
+         dart's own depth, so it plays forwards on the dive and backwards on
+         the way up. */
+      const lead = camera.position.z - ahead();
+      const pass = Math.sin(clamp((2.2 - lead) / 4.4, 0, 1) * Math.PI);
+      /* how much of the weave the screen has room for */
+      const room = clamp((half * ahead() * camera.aspect - 0.45) / 1.6, 0.2, 1);
 
-      /* wandering flight path + tiny corrections, like riding air
-         currents — the wander yields to the fly-by arc mid-pass */
+      /* Its path: wide round the solid, a swing out to the left once it is
+         past, then back to the centre and on into the page. The idle wander
+         with its tiny corrections, like riding air currents, lies over all of
+         it, and yields to the fly-by and the swing. */
+      const swing = Math.sin(clamp((pr - 0.38) / 0.36, 0, 1) * Math.PI);
+      const wander = (1 - pass * 0.85) * lerp(1, 0.3, ease(pr, 0.3, 0.45));
       const swayX =
-        (Math.sin(elapsed * 0.55) * 0.75 + pointer.x * 0.25) *
-          (1 - flybyW * 0.85) +
-        0.02 * Math.sin(elapsed * 2.9 + 1.7) +
-        0.012 * Math.sin(elapsed * 4.3) +
-        orbitX;
+        ((Math.sin(elapsed * 0.55) * 0.75 + pointer.x * 0.25) * wander +
+          0.02 * Math.sin(elapsed * 2.9 + 1.7) +
+          0.012 * Math.sin(elapsed * 4.3) +
+          pass * 1.4 -
+          swing * 1.05) *
+        room;
       const swayY =
-        SCENE_LIFT -
+        camera.position.y -
         0.45 +
-        (Math.sin(elapsed * 1.15 + 1) * 0.22 - pointer.y * 0.15) *
-          (1 - flybyW * 0.6) +
+        (Math.sin(elapsed * 1.15 + 1) * 0.22 - pointer.y * 0.15) * (1 - pass * 0.6) +
         0.015 * Math.sin(elapsed * 3.4 + 0.6) +
-        orbitY;
+        pass * 0.35 +
+        swing * 0.12;
 
-      /* a dart doesn't flap — it glides, wings buzzing in the airstream.
-         Flutter speed and amplitude rise with dive speed; the wings trim
-         slightly flatter when moving fast. */
-      const diveSpeed = Math.abs(targetZ - camera.position.z);
+      /* a dart does not flap: it glides, wings buzzing in the airstream, and
+         trims them flatter when it is moving fast */
+      const behind = (pr - eyeAt) * 12;
+      const diveSpeed = Math.abs(behind);
       flutterPhase += dt * (7 + Math.min(diveSpeed * 8, 10));
-      const flutterAmp = 0.015 + Math.min(diveSpeed * 0.05, 0.04);
-      const flutL = Math.sin(flutterPhase) * flutterAmp;
-      const flutR = Math.sin(flutterPhase + 0.9) * flutterAmp;
-      /* enough V that the wing surfaces read even from dead astern */
-      const dihedral = 0.2 - Math.min(diveSpeed * 0.04, 0.04);
-      leftWing.rotation.z = -(dihedral + flutL);
-      rightWing.rotation.z = dihedral + flutR;
+      const flutter = 0.015 + Math.min(diveSpeed * 0.05, 0.04);
+      const dihedral = REST_DIHEDRAL - Math.min(diveSpeed * 0.04, 0.04);
+      leftWing.rotation.z = -(dihedral + Math.sin(flutterPhase) * flutter);
+      rightWing.rotation.z = dihedral + Math.sin(flutterPhase + 0.9) * flutter;
 
-      /* the run-out: over the last stretch of the dive the dart stops
-         wandering and lines up dead centre, flying straight into the
-         light as the scene fades */
-      const endW = smoothstep(THREE.MathUtils.clamp((pr - 0.55) / 0.3, 0, 1));
-      const planeTargetX = THREE.MathUtils.lerp(swayX, 0, endW);
-      const planeTargetY = THREE.MathUtils.lerp(swayY, SCENE_LIFT, endW);
-
-      /* chase speed rises with dive speed so a hard scroll never leaves
-         the dart trailing off-path; tighter still mid-fly-by and on the
-         final line-up */
+      /* the run-out: over the last stretch the dart stops wandering and
+         lines up dead centre */
+      const lineUp = ease(pr, 0.62, 0.88);
+      /* it chases its path harder the faster the dive, so a hard scroll never
+         leaves it trailing off-path */
       const chase =
-        0.055 + flybyW * 0.05 + endW * 0.06 + Math.min(diveSpeed * 0.03, 0.05);
-      plane.position.x += (planeTargetX - plane.position.x) * chase;
-      plane.position.y += (planeTargetY - plane.position.y) * (chase + 0.02);
-      plane.position.z = camera.position.z - 2.8;
+        (0.055 + pass * 0.05 + swing * 0.03 + lineUp * 0.06 + Math.min(diveSpeed * 0.03, 0.05)) *
+        60;
+      const beforeX = airX;
+      const beforeY = airY;
+      airX += (lerp(swayX, 0, lineUp) - airX) * (1 - Math.exp(-dt * chase));
+      airY +=
+        (lerp(swayY, camera.position.y, lineUp) - airY) *
+        (1 - Math.exp(-dt * (chase + 1.2)));
+      plane.position.set(airX, airY, lead);
 
-      /* heading follows the flight path: the dart yaws and banks INTO its
-         weave, swinging through centre to face left and right in turn.
-         The raw velocity is low-passed first — micro air-current wiggles
-         stay in the position but must not rock the attitude. */
-      const vx = dt > 0 ? (plane.position.x - prevPlaneX) / dt : 0;
-      const vy = dt > 0 ? (plane.position.y - prevPlaneY) / dt : 0;
-      prevPlaneX = plane.position.x;
-      prevPlaneY = plane.position.y;
-      const smooth = Math.min(dt * 2, 1);
-      smoothVx += (vx - smoothVx) * smooth;
-      smoothVy += (vy - smoothVy) * smooth;
-      /* the run-out squares the dart up: yaw and bank wash out so it
-         finishes wings-level, nose on the light */
-      const yawTarget =
-        THREE.MathUtils.clamp(-smoothVx * 1.5, -0.65, 0.65) * (1 - endW);
-      const bankTarget =
-        THREE.MathUtils.clamp(-smoothVx * 2.0, -0.7, 0.7) * (1 - endW);
-      plane.rotation.y += (yawTarget - plane.rotation.y) * Math.min(dt * 3, 1);
-      plane.rotation.z += (bankTarget - plane.rotation.z) * Math.min(dt * 4, 1);
-      /* scrolling deeper → the dart noses over into a dive with you;
-         it eases back level once the camera settles */
-      const diveForward = camera.position.z - targetZ; // >0 while descending
-      divePitch +=
-        (THREE.MathUtils.clamp(diveForward * 0.55, -0.12, 0.5) - divePitch) *
-        Math.min(dt * 3, 1);
+      /* its heading follows the path: it yaws and banks into the weave. The
+         velocity is smoothed first, so the small corrections move it without
+         rocking it. */
+      const settle = Math.min(dt * 2, 1);
+      airVx += ((airX - beforeX) / dt - airVx) * settle;
+      airVy += ((airY - beforeY) / dt - airVy) * settle;
+      const yaw = clamp(-airVx * 1.5, -0.65, 0.65) * (1 - lineUp);
+      const bank = clamp(-airVx * 2, -0.7, 0.7) * (1 - lineUp);
+      plane.rotation.y += (yaw - plane.rotation.y) * Math.min(dt * 3, 1);
+      plane.rotation.z += (bank - plane.rotation.z) * Math.min(dt * 4, 1);
+      /* scrolling deeper noses it over into the dive with the visitor, and it
+         eases back level once the camera settles */
+      divePitch += (clamp(behind * 0.55, -0.12, 0.5) - divePitch) * Math.min(dt * 3, 1);
       plane.rotation.x =
         -0.06 -
         divePitch +
-        (THREE.MathUtils.clamp(smoothVy * 0.9, -0.25, 0.25) +
-          Math.sin(elapsed * 1.15 + 1) * 0.03) *
-          (1 - endW);
+        (clamp(airVy * 0.9, -0.25, 0.25) + Math.sin(elapsed * 1.15 + 1) * 0.03) *
+          (1 - lineUp);
 
-      updateFieldOpacity(pr);
+      updateFieldOpacity(eyeAt);
+      clusters.forEach((cluster, i) => {
+        cluster.rotation.z += dt * (i % 2 ? 0.05 : -0.05);
+      });
       field.children.forEach((piece, i) => {
         piece.rotation.x += fieldSpin[i] * dt * 60;
         piece.rotation.y += fieldSpin[i] * 1.4 * dt * 60;
@@ -521,6 +661,7 @@ export default function HeroScene({
           current.rotation.set(0, 0, 0);
           current.scale.set(0, 0, 0);
           holder.add(current);
+          solidChangeRef.current?.(idx);
           phase = "growing";
           t = 0;
         }
@@ -536,31 +677,39 @@ export default function HeroScene({
       rafId = requestAnimationFrame(tick);
     };
 
+    /* Settles everything exactly where the scroll position puts it, with no
+       speed: for still frames, and for arriving part-way down. */
     const syncCamera = () => {
       const pr = reducedRef.current ? 0 : progress.get();
-      camera.position.set(
-        0,
-        SCENE_LIFT * smoothstep(Math.min(pr / 0.35, 1)),
-        startZ + (END_Z - startZ) * pr,
-      );
-      const planeVis = THREE.MathUtils.clamp((pr - 0.04) / 0.08, 0, 1);
-      planeMats.forEach((mat) => {
-        mat.opacity = planeVis;
-      });
-      inkMats.forEach((mat) => {
-        mat.opacity = planeVis * 0.45;
-      });
-      plane.position.set(0.4, SCENE_LIFT - 0.45, camera.position.z - 2.8);
+      eyeAt = pr;
+      airVx = airVy = divePitch = 0;
+      camera.position.set(0, cameraY(pr), cameraZ(pr, startZ));
+      showPlane(planeShown(pr));
+      airX = 0.4 * clamp((half * ahead() * camera.aspect - 0.45) / 1.6, 0.2, 1);
+      airY = camera.position.y - 0.45;
+      plane.position.set(airX, airY, camera.position.z - ahead());
+      plane.rotation.set(-0.06, 0, 0);
+      leftWing.rotation.z = -REST_DIHEDRAL;
+      rightWing.rotation.z = REST_DIHEDRAL;
+      applyRest(pr);
+      holder.position.y = lift;
       updateFieldOpacity(pr);
     };
     const updatePlayback = () => {
       cancelAnimationFrame(rafId);
       rafId = 0;
       lastTime = 0;
-      if (reducedRef.current) {
+      if (pausedRef.current || reducedRef.current) {
+        /* a still scene always holds a whole solid, never one mid-morph */
         current.scale.setScalar(1);
         phase = "idle";
-        syncCamera();
+        reveal = 1;
+        if (!started) {
+          started = true;
+          nextMorph = elapsed + START_TO_START_MS / 1000;
+        }
+        if (reducedRef.current) syncCamera();
+        else updateFieldOpacity(eyeAt);
         renderer.render(scene, camera);
       }
       canvas.dataset.motion =
@@ -573,33 +722,29 @@ export default function HeroScene({
     resumeRef.current = updatePlayback;
     let inView = false;
     const visibility = () => {
-      active =
-        inView &&
-        !document.hidden &&
-        (reducedRef.current || progress.get() < 1);
+      active = inView && !document.hidden;
       updatePlayback();
     };
+    /* The next section rises over the lower part of the stage, so the scene
+       is on screen only while the part above that is clear of the header. */
+    const sightline =
+      canvas.closest("section")?.querySelector("[data-hero-sightline]") ??
+      canvas;
     const observer = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
-      if (inView && !active) {
+      if (inView !== active) {
+        /* settle the scene on both edges: a fast jump down the page must not
+           leave the camera stopped halfway through the dive */
         syncCamera();
         renderer.render(scene, camera);
       }
       visibility();
-    });
-    observer.observe(canvas);
+    }, { rootMargin: "-106px 0px 0px" });
+    observer.observe(sightline);
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(canvas);
     document.addEventListener("visibilitychange", visibility);
     const unsubscribe = progress.on("change", () => {
-      const shouldRun =
-        inView &&
-        !document.hidden &&
-        (reducedRef.current || progress.get() < 1);
-      if (active !== shouldRun) {
-        active = shouldRun;
-        updatePlayback();
-      }
       if (active && (pausedRef.current || reducedRef.current)) {
         // Scroll is user-driven; a paused scene has no autonomous movement.
         syncCamera();
