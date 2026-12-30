@@ -46,6 +46,7 @@ export default function HeroScene({
   reduced,
   entered,
   onSolidChange,
+  onReady,
 }: {
   progress: MotionValue<number>;
   paused: boolean;
@@ -54,18 +55,22 @@ export default function HeroScene({
   entered: boolean;
   /** Called with the solid's index each time the wireframe changes shape. */
   onSolidChange?: (index: number) => void;
+  /** Called once the scene is built and has nothing left to stall on. */
+  onReady?: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pausedRef = useRef(paused);
   const reducedRef = useRef(reduced);
   const enteredRef = useRef(entered);
   const solidChangeRef = useRef(onSolidChange);
+  const readyRef = useRef(onReady);
   const resumeRef = useRef<() => void>(() => {});
   const [ready, setReady] = useState(false);
   useEffect(() => {
     enteredRef.current = entered;
     solidChangeRef.current = onSolidChange;
-  }, [entered, onSolidChange]);
+    readyRef.current = onReady;
+  }, [entered, onSolidChange, onReady]);
   useEffect(() => {
     pausedRef.current = paused;
     reducedRef.current = reduced;
@@ -751,21 +756,21 @@ export default function HeroScene({
         renderer.render(scene, camera);
       }
     });
-    /* Every shader is handed to the driver now, to build in the background,
-       and a moment later one frame draws the pieces still waiting out of
-       sight (they have no opacity yet, so nothing shows). Left to first use,
-       the paper and the far constellations each stalled the dive for a moment
-       as they came into view. */
-    renderer.compile(scene, camera);
-    const warmUp = setTimeout(() => {
-      const waiting = [plane, ...clusters].filter((piece) => !piece.visible);
-      waiting.forEach((piece) => (piece.visible = true));
-      renderer.render(scene, camera);
-      waiting.forEach((piece) => (piece.visible = false));
-    }, 1000);
     resize();
+    /* All the slow work is done here, in one go, while the page is still:
+       one frame draws the pieces waiting out of sight (they have no opacity
+       yet, so nothing shows), and reading a pixel back makes the graphics
+       card finish everything it has been handed, the paper's environment
+       included. Left to run in its own time, that work stalled whatever was
+       moving on the page. */
+    const waiting = [plane, ...clusters].filter((piece) => !piece.visible);
+    waiting.forEach((piece) => (piece.visible = true));
+    renderer.render(scene, camera);
+    waiting.forEach((piece) => (piece.visible = false));
+    const gl = renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    readyRef.current?.();
     return () => {
-      clearTimeout(warmUp);
       resumeRef.current = () => {};
       cancelAnimationFrame(rafId);
       observer.disconnect();

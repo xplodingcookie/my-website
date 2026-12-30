@@ -5,6 +5,8 @@ import { AnimatePresence, motion } from "framer-motion";
 
 export const INTRO_SEEN_KEY = "dl-intro-seen";
 export const INTRO_DONE_EVENT = "dl:intro-done";
+/** The drawing is complete and holds still for a moment before it leaves. */
+export const INTRO_DRAWN_EVENT = "dl:intro-drawn";
 
 /* 2D projection of an icosahedron — the same family of solids as the hero */
 const R_OUTER = 40;
@@ -39,12 +41,21 @@ export default function Preloader() {
     }
 
     setVisible(true);
+    /* The hero builds its scene in this still moment. That work holds the
+       page up, so if it runs long the drawing simply waits a little longer. */
+    const drawn = setTimeout(
+      () => window.dispatchEvent(new Event(INTRO_DRAWN_EVENT)),
+      1300,
+    );
     const timer = setTimeout(() => {
       sessionStorage.setItem(INTRO_SEEN_KEY, "1");
       window.dispatchEvent(new Event(INTRO_DONE_EVENT));
       setVisible(false);
     }, 1450);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(drawn);
+      clearTimeout(timer);
+    };
   }, []);
 
   return (

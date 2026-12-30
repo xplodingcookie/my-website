@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import {
   motion,
   useMotionValue,
@@ -12,17 +11,20 @@ import { ArrowRight, Pause, Play } from "lucide-react";
 import useReducedMotion from "./useReducedMotion";
 import useMediaQuery from "./useMediaQuery";
 import HeroFallback from "./HeroFallback";
-import { INTRO_DONE_EVENT, INTRO_SEEN_KEY } from "./Preloader";
+import {
+  INTRO_DONE_EVENT,
+  INTRO_DRAWN_EVENT,
+  INTRO_SEEN_KEY,
+} from "./Preloader";
 import styles from "./PolyHero.module.css";
 
-const HeroScene = dynamic(() => import("./HeroScene"), {
-  ssr: false,
-  loading: () => <HeroFallback />,
-});
+type Scene = typeof import("./HeroScene").default;
 
-/* The opening animation: held back until the intro has gone, played once,
-   then finished. */
+/* The opening animation: held back until the intro has gone and the scene is
+   built, played once, then finished. */
 type Entrance = "waiting" | "in" | "shown";
+/* How long the introduction waits for a scene that is slow or never comes. */
+const SCENE_PATIENCE_MS = 1200;
 
 export default function PolyHero() {
   const trackRef = useRef<HTMLElement>(null);
@@ -36,6 +38,15 @@ export default function PolyHero() {
   const [ended, setEnded] = useState(false);
   const [focused, setFocused] = useState(false);
   const [entrance, setEntrance] = useState<Entrance>();
+  /* Building the scene holds the page up for a moment, so it is done while
+     nothing is moving: before the introduction enters, and on a first visit
+     while the finished intro drawing stands still. */
+  const [staged, setStaged] = useState(false);
+  /* The scene's code arrives on its own, and is put on stage the moment both
+     are ready (a lazy component would wait out React's fallback delay). */
+  const [HeroScene, setHeroScene] = useState<Scene>();
+  const [introGone, setIntroGone] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
   const { scrollY } = useScroll();
   /* The next section rises over the pinned stage. `cover` is how many pixels
      of the stage it has taken from the bottom, measured from the layout and
@@ -93,23 +104,50 @@ export default function PolyHero() {
   useMotionValueEvent(cover, "change", (px) => setEnded(px >= -30));
 
   useEffect(() => {
+    let mounted = true;
+    void import("./HeroScene").then(
+      (scene) => mounted && setHeroScene(() => scene.default),
+    );
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  useEffect(() => {
     const line = stageRef.current?.querySelector("h1 span span");
+    const stage = () => setStaged(true);
     if (sessionStorage.getItem(INTRO_SEEN_KEY)) {
-      setEntrance(line?.getAnimations?.().length === 0 ? "shown" : "in");
+      stage();
+      // A page that hydrated late is already showing its introduction.
+      if (line?.getAnimations?.().length === 0) setEntrance("shown");
+      else {
+        setEntrance("waiting");
+        setIntroGone(true);
+      }
       return;
     }
     setEntrance("waiting");
     let timer: ReturnType<typeof setTimeout>;
     // The intro slides away upwards; start as it uncovers the heading.
     const enter = () => {
-      timer = setTimeout(() => setEntrance("in"), 250);
+      stage();
+      timer = setTimeout(() => setIntroGone(true), 250);
     };
+    window.addEventListener(INTRO_DRAWN_EVENT, stage, { once: true });
     window.addEventListener(INTRO_DONE_EVENT, enter, { once: true });
     return () => {
       clearTimeout(timer);
+      window.removeEventListener(INTRO_DRAWN_EVENT, stage);
       window.removeEventListener(INTRO_DONE_EVENT, enter);
     };
   }, []);
+  useEffect(() => {
+    if (!introGone) return;
+    const enter = () =>
+      setEntrance((now) => (now === "waiting" ? "in" : now));
+    if (sceneReady) return enter();
+    const timer = setTimeout(enter, SCENE_PATIENCE_MS);
+    return () => clearTimeout(timer);
+  }, [introGone, sceneReady]);
 
   const hidden = unavailable && !focused && !staticLayout;
   const gone = ended && !staticLayout;
@@ -142,12 +180,17 @@ export default function PolyHero() {
             className={styles.lift}
             style={{ y: staticLayout ? 0 : sceneY }}
           >
-            <HeroScene
-              progress={shortViewport ? restingProgress : scrollYProgress}
-              paused={paused}
-              reduced={reduced}
-              entered={entrance === "in" || entrance === "shown"}
-            />
+            {staged && HeroScene ? (
+              <HeroScene
+                progress={shortViewport ? restingProgress : scrollYProgress}
+                paused={paused}
+                reduced={reduced}
+                entered={entrance === "in" || entrance === "shown"}
+                onReady={() => setSceneReady(true)}
+              />
+            ) : (
+              <HeroFallback />
+            )}
           </motion.div>
         </motion.div>
         <div
