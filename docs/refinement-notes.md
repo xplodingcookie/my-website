@@ -27,6 +27,16 @@ Second pass:
 - **Header.** All of its rules are in `chrome.css`. The bar turns opaque as soon as the page leaves the top, without a fade.
 - **Shared measures.** `--title-size`, `--title-top` and `--underline-offset` keep section titles and link underlines the same on both pages.
 
+Third pass, removing template habits:
+
+- Sections open with a hairline and the title. The numbered mono kickers ("01 / …") are gone, and so are the uppercase eyebrow lines above each project, which only restated the title.
+- Titles no longer end in a violet full stop. The brand and the hero name keep theirs.
+- No drop shadows: the portrait, Simplex and chart sheets are flat paper with a hairline, and the mobile menu ends in a hairline.
+- No gradient panels: the Simplex figure, the playground's plot panel and the timeline rail are flat colours. The page ground keeps its lavender-to-sky run, and the body text stays in Inter.
+- The "Current" pill, its halo and the "Interactive" dot label are gone; "2025 – now" and the title already say both.
+- The hero's corner labels are sentence case in the interface face, like the line at the foot of the stage.
+- The grain overlay is removed.
+
 ## What changed
 
 - The original full-viewport 3D hero is restored: five morphing solids, pointer response, the surrounding geometric field, and the pearlescent paper-plane flight on scroll. The pinned scene reserves layout space for the introduction and CTAs. Faded content becomes inert; a focused link keeps its introduction visible until focus leaves.

@@ -98,11 +98,23 @@ export default function HeroScene({
 
     const scene = new THREE.Scene();
     /* everything drawn with the pen uses the page's own ink */
-    const ink = new THREE.Color(
+    const pageInk = () =>
       getComputedStyle(document.documentElement)
         .getPropertyValue("--ink")
-        .trim() || "black",
-    );
+        .trim() || "black";
+    const ink = new THREE.Color(pageInk());
+    /* The ink changes with the theme. Materials copy the colour they are
+       given, so each one drawn in ink is kept here and repainted on a switch;
+       the solids waiting their turn in the morph are not in the scene. */
+    const inkMaterials: { color: THREE.Color }[] = [];
+    const themeWatcher = new MutationObserver(() => {
+      ink.set(pageInk());
+      for (const material of inkMaterials) material.color.copy(ink);
+    });
+    themeWatcher.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
 
     /* generated environment map, for the sheen on the paper */
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -167,6 +179,7 @@ export default function HeroScene({
         );
       };
       material.customProgramCacheKey = () => `dot-${cap}`;
+      inkMaterials.push(material);
       return material;
     };
     /* Line widths are in CSS pixels, so the drawing keeps one weight on every
@@ -177,16 +190,18 @@ export default function HeroScene({
     ) => {
       const group = new THREE.Group();
       const edges = new THREE.EdgesGeometry(g);
+      const line = new LineMaterial({
+        color: ink,
+        linewidth: width,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+      });
+      inkMaterials.push(line);
       group.add(
         new LineSegments2(
           new LineSegmentsGeometry().fromEdgesGeometry(edges),
-          new LineMaterial({
-            color: ink,
-            linewidth: width,
-            transparent: true,
-            opacity,
-            depthWrite: false,
-          }),
+          line,
         ),
         new THREE.Points(verticesOf(edges), dotMaterial(dot, opacity, cap)),
       );
@@ -210,7 +225,10 @@ export default function HeroScene({
 
     /* ── The paper plane ── */
     /* Hidden at rest; it fades in as the dive begins. */
-    const { group: plane, leftWing, rightWing, show: showPlane } = foldPaper(ink);
+    const { group: plane, leftWing, rightWing, show: showPlane } = foldPaper(
+      /* the paper is pale in both themes, so its creases stay in dark ink */
+      new THREE.Color(0x292535),
+    );
     plane.scale.setScalar(0.9);
     plane.rotation.set(-0.06, 0, 0);
     showPlane(0);
@@ -771,6 +789,7 @@ export default function HeroScene({
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     readyRef.current?.();
     return () => {
+      themeWatcher.disconnect();
       resumeRef.current = () => {};
       cancelAnimationFrame(rafId);
       observer.disconnect();

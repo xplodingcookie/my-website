@@ -251,7 +251,7 @@ export default function LinearProgramming() {
       </div>
       <header className={styles.header}>
         <h1 className={styles.title}>
-          The Simplex method<span className="accent-text">.</span>
+          The Simplex method
         </h1>
       </header>
       <section

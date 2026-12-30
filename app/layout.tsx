@@ -40,7 +40,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${myFont.variable} ${inter.variable}`} suppressHydrationWarning>
       <body>
         {/* Entrance states only apply once scripting is known to run. */}
-        <script dangerouslySetInnerHTML={{ __html: `document.documentElement.classList.add("js")` }} />
+        {/* The remembered theme is applied here too, before first paint, so a dark page never flashes lavender. */}
+        <script dangerouslySetInnerHTML={{ __html: `document.documentElement.classList.add("js");try{if(localStorage.getItem("dl-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}` }} />
         <noscript><style>{`.needs-js{display:none!important}`}</style></noscript>
         <MotionProvider>
           <Preloader />
@@ -51,7 +52,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             {children}
           </main>
           <Footer />
-          <div className="grain" aria-hidden="true" />
         </MotionProvider>
       </body>
     </html>

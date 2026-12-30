@@ -17,9 +17,8 @@ export default function Home() {
           <div className="intro-copy">
             <p className="intro-lead">I’m Dong Li, a data scientist turned <span className="accent-text">software engineer.</span></p>
             <p>
-              I work across full-stack data science, integration and web design. I enjoy turning data
-              into insights and building clean, interactive web apps with tools like Python, JavaScript
-              and React.
+              I work across full-stack data science, integration and web design. I enjoy digging into
+              data and building interactive web apps with Python, JavaScript and React.
             </p>
             <p>
               Right now I’m at <a href="#experience">Phoebe Solutions</a>, building web tools for hospital staff.

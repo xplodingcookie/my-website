@@ -17,7 +17,6 @@ export default function TimelineCard({ heading, company, place, period, current,
     <li className={`career-entry ${current ? "is-current" : ""}`}>
       <div className="career-when">
         <p>{period}</p>
-        {current && <span className="career-current">Current</span>}
       </div>
       <div className="career-role">
         <p className="career-company">{company}</p>

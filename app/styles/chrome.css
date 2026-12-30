@@ -33,6 +33,15 @@
 .resume-link svg { color: var(--accent-deep); transition: transform .25s var(--ease-out); }
 .resume-link:hover svg { transform: translate(2px, -2px); }
 
+/* The theme switch: a moon by day, a sun at dusk. The header gap is 32px, so it
+   is pulled toward the Résumé button to read as one group with it. */
+.theme-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-right: -20px; border-radius: var(--radius); color: var(--ink-soft); transition: color .2s; }
+.theme-toggle:hover { color: var(--accent-deep); }
+.theme-toggle svg { transition: rotate .4s var(--ease-out); }
+.theme-toggle:hover svg { rotate: 18deg; }
+.when-dark, [data-theme="dark"] .when-light { display: none; }
+[data-theme="dark"] .when-dark { display: revert; }
+.theme-toggle-row { display: none; }
 .menu-toggle { display: none; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
 .mobile-nav { display: none; }
 
@@ -42,12 +51,13 @@
   .menu-toggle { display: flex; margin-right: -10px; }
   .menu-toggle:hover { color: var(--accent-deep); }
   .menu-toggle:focus-visible { outline-offset: -4px; }
-  .mobile-nav { display: flex; flex-direction: column; padding: 8px calc((100% - var(--page)) / 2) 12px; background: var(--bg); border-radius: 0 0 var(--radius-lg) var(--radius-lg); box-shadow: 0 1px 0 var(--hairline), 0 24px 40px -24px rgb(74 56 140 / .25); max-height: calc(100svh - 80px); overflow-y: auto; }
+  .mobile-nav { display: flex; flex-direction: column; padding: 8px calc((100% - var(--page)) / 2) 12px; background: var(--bg); border-radius: 0 0 var(--radius-lg) var(--radius-lg); border-bottom: 1px solid var(--hairline); max-height: calc(100svh - 80px); overflow-y: auto; }
   .mobile-nav a { display: flex; align-items: center; justify-content: space-between; min-height: 60px; border-bottom: 1px solid var(--hairline); font-family: var(--font-ui); font-size: 20px; font-weight: 500; }
   .mobile-nav a:last-child { border-bottom: 0; }
   .mobile-nav a:hover, .mobile-nav a[aria-current] { color: var(--accent-deep); }
   .mobile-nav a[aria-current]::after { content: ""; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--accent); }
   .mobile-nav a:focus-visible { outline-offset: -2px; }
+  .header-inner .theme-toggle { margin-right: 0; }
 }
 @media (max-width: 700px) {
   .site-header { height: 68px; }
@@ -56,6 +66,11 @@
   .brand img { width: 36px; height: 36px; }
   .header-inner .resume-link { gap: 6px; padding: 0 12px; }
   .mobile-nav { max-height: calc(100svh - 68px); }
+}
+@media (max-width: 480px) {
+  .header-inner .theme-toggle { display: none; }
+  .mobile-nav .theme-toggle-row { display: flex; justify-content: space-between; min-height: 60px; margin: 0; border-top: 1px solid var(--hairline); border-radius: 0; font-family: var(--font-ui); font-size: 20px; font-weight: 500; color: var(--ink); }
+  .mobile-nav .theme-toggle-row svg { margin-right: 2px; }
 }
 @media (max-width: 360px) { .header-inner .resume-link svg { display: none; } }
 @media (max-width: 900px) and (max-height: 600px) { .mobile-nav a { min-height: 48px; } }
@@ -66,8 +81,7 @@
 
 /* ---------- Contact ---------- */
 /* The one centred section: a large title, the line, three buttons, the address. */
-#contact { --title-size: clamp(45px, 6.5vw, 86px); --title-gap: 26px; padding-top: 52px; padding-bottom: 100px; text-align: center; }
-#contact .section-kicker { margin-bottom: 65px; }
+#contact { --title-size: clamp(45px, 6.5vw, 86px); --title-gap: 26px; padding-top: 104px; padding-bottom: 100px; text-align: center; }
 #contact .section-title { line-height: 1.12; letter-spacing: -.045em; }
 #contact .section-title-line { margin-left: 0; }
 .contact-line { margin: 0; color: var(--ink-soft); }
@@ -103,8 +117,7 @@
   .email-button:hover .email-plane { transform: translate(2px, -3px) rotate(-6deg); }
 }
 @media (max-width: 700px) {
-  #contact { --title-size: 43px; padding-top: 0; padding-bottom: 72px; }
-  #contact .section-kicker { margin-bottom: 42px; }
+  #contact { --title-size: 43px; padding-top: 56px; padding-bottom: 72px; }
   .contact-links { gap: 8px; margin: 25px 0; }
   .contact-links a { gap: 8px; padding: 0 12px; }
   .contact-arrow { display: none; }

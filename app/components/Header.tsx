@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { Menu, X, ArrowUpRight } from "lucide-react";
 import { motion, useAnimationControls } from "framer-motion";
+import ThemeToggle from "./ThemeToggle";
 
 /** The footer frog's hop, sized for the bar: crouch, stretch on the way up,
     squash on landing, settle. */
@@ -106,6 +107,7 @@ export default function Header() {
         <nav className="desktop-nav" aria-label="Main navigation">
           {SECTION_LINKS.map(({ id, label }) => <Link key={id} href={`/#${id}`} onClick={e => navigate(e, id)} aria-current={current === id ? "location" : undefined} className="nav-link">{label}</Link>)}
         </nav>
+        <ThemeToggle />
         <a href="/Resume_Dong_Li.pdf" target="_blank" rel="noopener noreferrer" className="resume-link">Résumé<ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" /></a>
         <button ref={toggleRef} onClick={() => setOpen(!open)} className="menu-toggle" aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? "Close menu" : "Open menu"}>
           {open ? <X size={24} strokeWidth={1.75} aria-hidden="true" /> : <Menu size={24} strokeWidth={1.75} aria-hidden="true" />}
@@ -115,6 +117,7 @@ export default function Header() {
       {/* Opens with a short CSS transition; dismissal unmounts at once so nothing lingers over the page. */}
       {open && <nav id="mobile-menu" aria-label="Mobile navigation" className="mobile-nav">
         {SECTION_LINKS.map(({ id, label }) => <Link key={id} href={`/#${id}`} onClick={e => navigate(e, id)} aria-current={current === id ? "location" : undefined}>{label}</Link>)}
+        <ThemeToggle withLabel />
       </nav>}
     </header>
   );

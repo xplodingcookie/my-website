@@ -95,14 +95,9 @@ export default function FeaturedProject() {
     <article className="simplex">
       <div className="simplex-copy">
         <div>
-          <p className="work-eyebrow">
-            <span>Simplex visualiser</span>
-            <span className="simplex-live">Interactive</span>
-          </p>
           <h3 className="work-title">
             <Link href="/linear-programming">
               Interactive Linear Programming
-              <span className="work-stop" aria-hidden="true">.</span>
             </Link>
           </h3>
           <p className="work-standfirst">An algorithm you can reason through.</p>

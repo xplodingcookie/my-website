@@ -35,6 +35,8 @@
   /* Surfaces: paper sits a little lighter than the ground, wash a little darker. */
   --paper: #fdfcff;
   --wash: #e6dcf6;
+  --selection: #d6c6f1;
+  --scroll-thumb: #b9add6;
   /* Type scale. Nothing on the site is set smaller than --text-xs. */
   --text-xs: 13px;
   --text-sm: 14.5px;
@@ -50,6 +52,26 @@
   --page: min(1200px, calc(100% - 80px));
 }
 @media (max-width: 700px) { :root { --page: calc(100% - 44px); --text-base: 16px; } }
+/* Dusk, the dark theme: the same lavender-to-sky run after sunset. It is set by
+   the header toggle (data-theme on <html>) and remembered; lavender stays the default. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1b1730;
+  --bg-end: #14213a;
+  --ground: linear-gradient(166deg, #1b1730 0%, #1b1932 17%, #191b33 39%, #171d35 66%, #14213a 87%, #162239 100%);
+  --ink: #ece8f8;
+  --ink-soft: #beb7d3;
+  --ink-muted: #aaa3c1;
+  --accent: #a995ee;
+  --accent-deep: #c4b6f7;
+  --sky: #6cc4f5;
+  --hairline: rgb(200 185 240 / 0.18);
+  --rule: rgb(236 232 248 / 0.78);
+  --paper: #262040;
+  --wash: #2c2548;
+  --selection: #4a3d7c;
+  --scroll-thumb: #4b4270;
+}
 /* Mathematics: variables in italic serif, with true subscripts. */
 .math { font-family: var(--font-math); font-size: 1.08em; font-feature-settings: normal; letter-spacing: 0; white-space: nowrap; }
 .math var, var.math { font-style: italic; font-family: var(--font-math); }
@@ -62,15 +84,14 @@ main { padding-top: 80px; }
 html:not(.lenis) { scroll-behavior: smooth; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
-::selection { background: #d6c6f1; color: var(--ink); }
+::selection { background: var(--selection); color: var(--ink); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: var(--radius); }
 main:focus, section[tabindex="-1"]:focus { outline: none; }
 a, button, input { -webkit-tap-highlight-color: transparent; }
 button, a { touch-action: manipulation; }
 button:disabled { cursor: not-allowed; opacity: .5; }
-.skip-link { position: fixed; top: 12px; left: 20px; z-index: 100; padding: 12px 20px; background: var(--ink); color: white; transform: translateY(-150%); border-radius: 6px; }
+.skip-link { position: fixed; top: 12px; left: 20px; z-index: 100; padding: 12px 20px; background: var(--ink); color: var(--bg); transform: translateY(-150%); border-radius: 6px; }
 .skip-link:focus { transform: none; }
-.grain { position: fixed; inset: 0; z-index: 50; pointer-events: none; opacity: .025; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 /* The intro screen shares the page's ground, so its exit reveals seamlessly. */
 .preloader-screen { background: var(--ground); }
 /* The primary action: a flat ink rectangle. */
@@ -83,7 +104,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 
 ::-webkit-scrollbar { width: 12px; }
 ::-webkit-scrollbar-track { background: var(--bg); }
-::-webkit-scrollbar-thumb { background: #b9add6; border-radius: 99px; border: 3px solid var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 99px; border: 3px solid var(--bg); }
 
 @media (max-width: 700px) { main { padding-top: 68px; } }
 @media (prefers-reduced-motion: reduce) {

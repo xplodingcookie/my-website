@@ -13,10 +13,9 @@ export default function ProjectEvidence() {
     <>
       <article className="work">
         <div className="work-copy">
-          <p className="work-eyebrow">NYC taxi analysis · 2024</p>
           <h3 className="work-title">
             <a href={report} target="_blank" rel="noopener noreferrer">
-              Taxi Revenue Optimisation<span className="work-stop" aria-hidden="true">.</span>
+              Taxi Revenue Optimisation
             </a>
           </h3>
           <p className="work-standfirst">

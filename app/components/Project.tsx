@@ -7,10 +7,9 @@ export default function Project() {
   return (
     <article className="work">
       <div className="work-copy">
-        <p className="work-eyebrow">This website · GitHub</p>
         <h3 className="work-title">
           <a href={link} target="_blank" rel="noopener noreferrer">
-            Github, Website Source Code & More<span className="work-stop" aria-hidden="true">.</span>
+            Github, Website Source Code & More
           </a>
         </h3>
         <p className="work-text">
