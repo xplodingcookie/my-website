@@ -751,8 +751,21 @@ export default function HeroScene({
         renderer.render(scene, camera);
       }
     });
+    /* Every shader is handed to the driver now, to build in the background,
+       and a moment later one frame draws the pieces still waiting out of
+       sight (they have no opacity yet, so nothing shows). Left to first use,
+       the paper and the far constellations each stalled the dive for a moment
+       as they came into view. */
+    renderer.compile(scene, camera);
+    const warmUp = setTimeout(() => {
+      const waiting = [plane, ...clusters].filter((piece) => !piece.visible);
+      waiting.forEach((piece) => (piece.visible = true));
+      renderer.render(scene, camera);
+      waiting.forEach((piece) => (piece.visible = false));
+    }, 1000);
     resize();
     return () => {
+      clearTimeout(warmUp);
       resumeRef.current = () => {};
       cancelAnimationFrame(rafId);
       observer.disconnect();
