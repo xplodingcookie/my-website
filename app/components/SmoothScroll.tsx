@@ -8,7 +8,23 @@ declare global {
   }
 }
 /** How long a flight link takes to carry the visitor through the dive. */
-const FLIGHT_SECONDS = 2.8;
+const FLIGHT_SECONDS = 3.2;
+/* The flight's pace, as shares of that time: a short take-off, a steady cruise
+   and a long glide down. The cruise holds one speed because the scene already
+   supplies the sense of speed: whatever is close sweeps past faster, so the
+   solid rushes by and open air drifts. Speeding up as well made the second
+   half a blur and left a fifth of a second to stop in. */
+const TAKE_OFF = 0.22;
+const LANDING = 0.42;
+const CRUISE = 1 / (1 - (TAKE_OFF + LANDING) / 2);
+/* ground covered while the speed eases between rest and cruise */
+const ramp = (x: number) => x ** 3 - x ** 4 / 2;
+const glide = (t: number) =>
+  t < TAKE_OFF
+    ? CRUISE * TAKE_OFF * ramp(t / TAKE_OFF)
+    : t > 1 - LANDING
+      ? 1 - CRUISE * LANDING * ramp((1 - t) / LANDING)
+      : CRUISE * (t - TAKE_OFF / 2);
 
 export default function SmoothScroll() {
   useEffect(() => {
@@ -88,10 +104,6 @@ export default function SmoothScroll() {
       /* A flight link takes the visitor down through the whole dive at an
          unhurried pace; any scroll of their own takes over from it. */
       const flight = link.hasAttribute("data-flight");
-      /* it gathers speed all the way down, and only the last stretch is
-         spent setting down on the section (the two pieces meet smoothly) */
-      const glide = (t: number) =>
-        t < 0.9 ? 1.1235 * t ** 2.2 : 1 - 10.891 * (1 - t) ** 2;
       if (window.__lenis && !reduced.matches)
         window.__lenis.scrollTo(
           top,
