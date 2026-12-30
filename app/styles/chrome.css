@@ -33,9 +33,10 @@
 .resume-link svg { color: var(--accent-deep); transition: transform .25s var(--ease-out); }
 .resume-link:hover svg { transform: translate(2px, -2px); }
 
-/* The theme switch: a moon by day, a sun at dusk. The header gap is 32px, so it
-   is pulled toward the Résumé button to read as one group with it. */
-.theme-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-right: -20px; border-radius: var(--radius); color: var(--ink-soft); transition: color .2s; }
+/* The theme switch: a moon by day, a sun at dusk. Its 19px icon sits in a 44px
+   target, so the target is drawn in on both sides until the icon stands 28px
+   from its neighbours, the same step as between the links. */
+.theme-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-inline: -16.5px; border-radius: var(--radius); color: var(--ink-soft); transition: color .2s; }
 .theme-toggle:hover { color: var(--accent-deep); }
 .theme-toggle svg { transition: rotate .4s var(--ease-out); }
 .theme-toggle:hover svg { rotate: 18deg; }
@@ -57,7 +58,7 @@
   .mobile-nav a:hover, .mobile-nav a[aria-current] { color: var(--accent-deep); }
   .mobile-nav a[aria-current]::after { content: ""; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--accent); }
   .mobile-nav a:focus-visible { outline-offset: -2px; }
-  .header-inner .theme-toggle { margin-right: 0; }
+  .header-inner .theme-toggle { margin-inline: 0; }
 }
 @media (max-width: 700px) {
   .site-header { height: 68px; }
